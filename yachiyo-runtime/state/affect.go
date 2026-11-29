@@ -261,58 +261,60 @@ func (e *Engine) VirtualMoodCenter() ymath.Vector3 {
 		vector := emotion.Type.Scale(emotion.Intensity)
 		result = result.Add(vector)
 	}
-	return result
+	return ymath.Vector3{
+		X: math.Tanh(result.X * 0.5),
+		Y: math.Tanh(result.Y * 0.5),
+		Z: math.Tanh(result.Z * 0.5),
+	}
 }
 
 func (e *Engine) Press(emotion OCCEmotion) {
 	e.Emotions = append(e.Emotions, emotion)
 }
 
-// Simulate, and step according seconds
-func (e *Engine) Simulate(seconds float64) {
-	// 1. Decay
+// Simulate, and step according seconds.
+// `dc`: dynamic center, where the mood returns when no emotion exists.
+func (e *Engine) Simulate(seconds float64, dc PAD) {
+	const (
+		decayTau float64 = 4.0 * 60 // emotion decay
+		boundary float64 = 2e-2     // emotion delete boundary
+		// About these determins that emotion disappear in ~15.6 min,
+		// as the emotion's original intensity is 1.
 
-	const halflife float64 = 0.55 * 60 // halflife time, use seconds as unit
-	const boundary float64 = 2e-2
-	// On these values, a emotion, which origin intensity is 1,
-	// disappeared in about 3 minutes.
-
-	const movespeed float64 = 1.0 / (60 * 10)                  // move from a quadrant to another, spending 10 minutes
-	const returnspeed float64 = 1.7320508075688772 / (60 * 20) // move from space boundary (1, 1, 1) to (0, 0, 0), spending 20 minutes. sqrt(3) ≈ 1.73205080756887729
+		pushTau   float64 = 1.5 * 60 // ~63% move spends ~90s (~95% in 4.5min)
+		returnTau float64 = 60 * 60  // ~63% return spends ~60min (~95% in 3h)
+	)
 
 	var emotions = make([]OCCEmotion, 0, len(e.Emotions))
+	var totalIntensity float64 = 0
 	for _, emotion := range e.Emotions {
-		emotion.Intensity *= math.Exp2(-seconds / halflife)
+		emotion.Intensity *= math.Exp(-seconds / decayTau)
 		if emotion.Intensity >= boundary {
 			emotions = append(emotions, emotion)
+			totalIntensity += emotion.Intensity
 		}
 	}
 
 	e.Emotions = emotions
 
-	// 2. Move
+	offset := e.VirtualMoodCenter()
+	target := ymath.Vector3{
+		X: Clamp(dc.X+offset.X, -1, 1),
+		Y: Clamp(dc.Y+offset.Y, -1, 1),
+		Z: Clamp(dc.Z+offset.Z, -1, 1),
+	}
 
-	center := e.VirtualMoodCenter()
-	if len(e.Emotions) == 0 {
-		// returns to default
-		center = e.Default.Vector3
-		direction := center.Sub(e.Current.Position.Vector3)
-		length := direction.Length()
-		distance := math.Min(returnspeed*seconds, length)
+	s := math.Min(1, totalIntensity)
+	k := s*1.0/pushTau + (1-s)*1.0/returnTau
+	p := math.Exp(-k * seconds)
 
-		if length > 0 {
-			step := direction.Scale(1 / length).Scale(distance)
-			e.Current.Move(step)
-		}
-	} else {
-		// returns to virtual mood center
-		direction := center.Sub(e.Current.Position.Vector3)
-		length := direction.Length()
-		distance := math.Min(movespeed*seconds, length)
+	cur := e.Current.Position.Vector3
+	next := target.Add(cur.Sub(target).Scale(p))
+	// next position = target + (current - target) * remaining percentage
 
-		if length > 0 {
-			step := direction.Scale(1 / length).Scale(distance)
-			e.Current.Move(step)
-		}
+	e.Current.Position = PAD{
+		X: Clamp(next.X, -1, 1),
+		Y: Clamp(next.Y, -1, 1),
+		Z: Clamp(next.Z, -1, 1),
 	}
 }

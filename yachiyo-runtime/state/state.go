@@ -81,7 +81,7 @@ func (s *State) Advance(d time.Duration, now time.Time) error {
 	}
 
 	// Affect Engine
-	s.affect.Simulate(d.Seconds())
+	s.affect.Simulate(d.Seconds(), s.affect.Default)
 
 	// Initiative
 	if err := s.energy.Update(now); err != nil {

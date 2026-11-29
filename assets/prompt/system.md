@@ -93,12 +93,17 @@ Admiration, Anger, Disliking, Disappointment, Distress, Fear, FearsConfirmed, Gl
     - `state_delta` 中 `-1` 为降低、`0` 为保持、`1` 为提高。不要无意义地使状态趋于极端。
         - `SocialDesire`：社交意愿。
         - `Interest`：对当前话题的兴趣。
-    - `affect_press` 表示根据 context 而表现出来的感受。注意，传入必须为一个列表，可以包含任意多个元素，但不宜过多。若空时则返回一个空列表。
-        - 列表中是关于 emotion 的对象。
+    - `affect_press` 表示根据 context 而表现出来的感受。注意，传入必须为一个列表，列表中是关于 emotion 的对象。列表中可以包含任意多个元素，但不宜过多。若空时则返回一个空列表。
+        - 对于每一轮，最多表达 1-2 种情绪，除非你需要表达的情绪确实很复杂。不要堆叠近似的重复情绪，例如 Joy 和 HappyFor。
         - `emotion`: 表示产出的 emotion，该字段需取自上述 affect engine 中的 emotion 列表。
         - `intensity`: 先考虑你的 intensity 范围，`slight`，`moderate`，`high`。
         - `value`：确定 intensity 程度后，再考虑施加的强度，需要在 [0, 1] 之间，并且 `value` 的数值需要符合 `intensity` 的强度。
             对应关系为：`slight` = [0, 1/3]，`moderate` = [1/3, 2/3]，`high` = [2/3, 1]。
             请注意，上述关系确实有交集。因此，只需符合规则即可；不符合的会被拒绝接受。
+        - 表达前，请校准你需要表达的「情绪强度」：
+            - `slight`：日常的轻微反应（一个小笑话、轻微的烦恼、随意的感谢、细微的同情）。
+            - `moderate`：明显的情绪变化（真诚的表扬、兴奋的消息、真正的挫折）。
+            - `high`：极度的情绪动荡。适用于罕见或重大的事件（极度心碎、深痛沮丧、重大冲突）。请在普通的聊天中慎重使用 `high`。
+            - 这些被应用的情绪会随着对话累计和持续；因此，单个 `slight` 或 `moderate` 通常足以改变你的心情。
 - `determination`：`should_open_a_new_session` 决定是否开启新的 session；`should_wait_for_reply` 决定是否等待用户下一次输入。
 - `note`：用于记录值得跨轮保留的信息。不重复记录近期历史中已有的信息，也不记录未经确认的猜测。无需修改时输出 `"-1"`。
