@@ -6,8 +6,13 @@ import 'package:pancake/core/model/message.dart';
 import 'package:provider/provider.dart';
 
 class ChatPane extends StatefulWidget {
-  const ChatPane({super.key, required this.switchObservePage});
+  const ChatPane({
+    super.key,
+    required this.switchObservePage,
+    this.isVisible = true,
+  });
   final VoidCallback switchObservePage;
+  final bool isVisible;
 
   @override
   State<StatefulWidget> createState() => _ChatPaneState();
@@ -21,6 +26,7 @@ class _ChatPaneState extends State<ChatPane> {
 
   int previousMessageCount = 0;
   bool registered = false;
+  bool _isPositioning = false;
 
   bool get canSend => textEditingController.text.trim().isNotEmpty;
 
@@ -32,6 +38,23 @@ class _ChatPaneState extends State<ChatPane> {
     textEditingController = TextEditingController(text: _data.draftText);
 
     textEditingController.addListener(syncText);
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible && !widget.isVisible) {
+      focusNode.unfocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    textEditingController.removeListener(syncText);
+    textEditingController.dispose();
+    listViewController.dispose();
+    focusNode.dispose();
+    super.dispose();
   }
 
   void syncText() {
@@ -64,6 +87,56 @@ class _ChatPaneState extends State<ChatPane> {
   void refreshMessageFromRuntime() {
     final provider = context.read<PancakeProvider>();
     provider.reloadMessagesFromRuntime();
+  }
+
+  void _jumpToBottom({int remainingAttempts = 5}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!widget.isVisible || !listViewController.hasClients) {
+        if (_isPositioning) {
+          setState(() => _isPositioning = false);
+        }
+        return;
+      }
+      final position = listViewController.position;
+      final target = position.maxScrollExtent;
+      if (remainingAttempts <= 0 || (target - position.pixels).abs() < 1.0) {
+        if (_isPositioning) {
+          setState(() => _isPositioning = false);
+        }
+        return;
+      }
+      listViewController.jumpTo(target);
+      _jumpToBottom(remainingAttempts: remainingAttempts - 1);
+    });
+  }
+
+  void _handleMessageCountChange(int messageCount) {
+    if (messageCount == 0) {
+      previousMessageCount = 0;
+    }
+
+    if (!widget.isVisible) return;
+
+    if (messageCount > previousMessageCount) {
+      if (previousMessageCount == 0) {
+        _isPositioning = true;
+        _jumpToBottom();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !widget.isVisible || !listViewController.hasClients) {
+            return;
+          }
+          listViewController.animateTo(
+            listViewController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOut,
+          );
+        });
+      }
+    }
+
+    previousMessageCount = messageCount;
   }
 
   @override
@@ -132,37 +205,35 @@ class _ChatPaneState extends State<ChatPane> {
               Expanded(
                 child: Consumer<PancakeProvider>(
                   builder: (context, provider, child) {
-                    final messageCount = provider.data.messages.length;
-
-                    if (messageCount > previousMessageCount) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (listViewController.hasClients) {
-                          listViewController.animateTo(
-                            listViewController.position.maxScrollExtent,
-                            duration: Duration(milliseconds: 400),
-                            curve: Curves.easeOut,
-                          );
-                        }
-                      });
-                    }
-
-                    previousMessageCount = messageCount;
-
                     final messages = provider.data.messages;
+                    _handleMessageCountChange(messages.length);
+
                     if (messages.isEmpty) {
+                      if (provider.data.phase == RuntimePhase.connecting ||
+                          (provider.data.registered &&
+                              !provider.data.messagesLoaded)) {
+                        return const SizedBox.shrink();
+                      }
                       return _EmptyMessagePlaceholder();
                     }
-                    return ListView.builder(
-                      controller: listViewController,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                    return AnimatedOpacity(
+                      opacity: _isPositioning ? 0 : 1,
+                      duration: _isPositioning
+                          ? Duration.zero
+                          : const Duration(milliseconds: 120),
+                      curve: Curves.easeOut,
+                      child: ListView.builder(
+                        controller: listViewController,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        itemBuilder: (context, index) {
+                          final message = messages[index];
+                          return _MessageContainerWidget(message: message);
+                        },
+                        itemCount: messages.length,
                       ),
-                      itemBuilder: (context, index) {
-                        final message = messages[index];
-                        return _MessageContainerWidget(message: message);
-                      },
-                      itemCount: messages.length,
                     );
                   },
                 ),

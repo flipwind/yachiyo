@@ -31,6 +31,7 @@ const _desktopPage = [
 ];
 
 class _PancakeLayout extends State<PancakeScaffold> {
+  final GlobalKey _chatPaneKey = GlobalKey();
   PancakePageIndex _page = PancakePageIndex.space;
 
   void _select(PancakePageIndex page) {
@@ -68,15 +69,36 @@ class _PancakeLayout extends State<PancakeScaffold> {
           _select(pageIndex[index]);
         }
 
-        if (isDesktop) {
-          return _CompactDesktop(
-            ratio: width < 1000 ? 3 : 2,
-            index: index,
-            onPageChange: onPageChange,
-          );
-        }
+        final isChatVisible =
+            displayPage == PancakePageIndex.chat ||
+            displayPage == PancakePageIndex.space;
+        final chatPane = ChatPane(
+          key: _chatPaneKey,
+          isVisible: isChatVisible,
+          switchObservePage: () => _select(PancakePageIndex.observe),
+        );
 
-        return _Mobile(index: index, onPageChange: onPageChange);
+        final Widget content = isDesktop
+            ? _CompactDesktop(
+                ratio: width < 1000 ? 3 : 2,
+                index: index,
+                onPageChange: onPageChange,
+                chatPane: chatPane,
+              )
+            : _Mobile(
+                index: index,
+                onPageChange: onPageChange,
+                chatPane: chatPane,
+              );
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (!isChatVisible)
+              Offstage(offstage: true, child: Material(child: chatPane)),
+          ],
+        );
       }),
     );
   }
@@ -85,8 +107,13 @@ class _PancakeLayout extends State<PancakeScaffold> {
 class _Mobile extends StatefulWidget {
   final int index;
   final ValueChanged<int> onPageChange;
+  final Widget chatPane;
 
-  const _Mobile({required this.index, required this.onPageChange});
+  const _Mobile({
+    required this.index,
+    required this.onPageChange,
+    required this.chatPane,
+  });
   @override
   State<StatefulWidget> createState() => _MobileState();
 }
@@ -108,10 +135,6 @@ class _MobileState extends State<_Mobile> {
 
   void _switchConnectPage() {
     widget.onPageChange(2);
-  }
-
-  void _switchObservePage() {
-    widget.onPageChange(1);
   }
 
   void _show(String message) {
@@ -142,7 +165,7 @@ class _MobileState extends State<_Mobile> {
             child: _MobileContentLayer(
               page: widget.index,
               pageSelect: widget.onPageChange,
-              switchObservePage: _switchObservePage,
+              chatPane: widget.chatPane,
             ),
           ),
         ],
@@ -165,11 +188,13 @@ class _CompactDesktop extends StatefulWidget {
   final int ratio;
   final int index;
   final ValueChanged<int> onPageChange;
+  final Widget chatPane;
 
   const _CompactDesktop({
     required this.ratio,
     required this.index,
     required this.onPageChange,
+    required this.chatPane,
   });
   @override
   State<StatefulWidget> createState() => _CompactDesktopState();
@@ -192,10 +217,6 @@ class _CompactDesktopState extends State<_CompactDesktop> {
 
   void _switchConnectPage() {
     widget.onPageChange(3);
-  }
-
-  void _switchObservePage() {
-    widget.onPageChange(2);
   }
 
   void _show(String message) {
@@ -238,7 +259,7 @@ class _CompactDesktopState extends State<_CompactDesktop> {
                     child: _CompactContentLayer(
                       page: widget.index,
                       pageSelect: widget.onPageChange,
-                      switchObservePage: _switchObservePage,
+                      chatPane: widget.chatPane,
                       ratio: ratio,
                     ),
                   ),
@@ -261,11 +282,11 @@ class _CompactDesktopState extends State<_CompactDesktop> {
 class _MobileContentLayer extends StatelessWidget {
   final int page;
   final ValueChanged<int> pageSelect;
-  final VoidCallback switchObservePage;
+  final Widget chatPane;
   const _MobileContentLayer({
     required this.page,
     required this.pageSelect,
-    required this.switchObservePage,
+    required this.chatPane,
   });
 
   @override
@@ -278,7 +299,7 @@ class _MobileContentLayer extends StatelessWidget {
 
       // case 0:
       default:
-        return ChatPane(switchObservePage: switchObservePage);
+        return chatPane;
     }
   }
 }
@@ -286,20 +307,20 @@ class _MobileContentLayer extends StatelessWidget {
 class _CompactContentLayer extends StatelessWidget {
   final int page;
   final ValueChanged<int> pageSelect;
-  final VoidCallback switchObservePage;
+  final Widget chatPane;
   final int ratio;
   const _CompactContentLayer({
     required this.page,
     required this.pageSelect,
     required this.ratio,
-    required this.switchObservePage,
+    required this.chatPane,
   });
 
   @override
   Widget build(BuildContext context) {
     switch (page) {
       case 1:
-        return ChatPane(switchObservePage: switchObservePage);
+        return chatPane;
       case 2:
         return ObservePane();
       case 3:
@@ -320,7 +341,7 @@ class _CompactContentLayer extends StatelessWidget {
                     vertical: 8,
                     horizontal: 4,
                   ),
-                  child: ChatPane(switchObservePage: switchObservePage),
+                  child: chatPane,
                 ),
               ),
             ),

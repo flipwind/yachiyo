@@ -58,6 +58,7 @@ class PancakeProvider extends ChangeNotifier {
 
         case SessionMessageReload():
           _data.messages = event.messages;
+          _data.messagesLoaded = true;
 
         case SessionErrorMessage():
           _eventController.add(EventSnackbarMessage(event.message));
@@ -114,6 +115,7 @@ class PancakeProvider extends ChangeNotifier {
   }
 
   Future<void> connect() async {
+    data.phase = RuntimePhase.connecting;
     final address = data.serverAddr;
     await _session.start(address);
   }
@@ -148,6 +150,7 @@ class ProviderData {
   String serverAddr;
 
   bool registered;
+  bool messagesLoaded = false;
   DateTime? registerTime;
   RuntimePhase phase;
 
@@ -185,6 +188,7 @@ class ProviderData {
 
   void clear() {
     messages.clear();
+    messagesLoaded = false;
     runtimeName = "";
     runtimeVersion = "";
     runtimeState = null;
