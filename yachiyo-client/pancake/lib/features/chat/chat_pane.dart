@@ -19,6 +19,8 @@ class ChatPane extends StatefulWidget {
 }
 
 class _ChatPaneState extends State<ChatPane> {
+  static const double _bottomThreshold = 250.0;
+
   late final ProviderData _data;
   late final TextEditingController textEditingController;
   final ScrollController listViewController = ScrollController();
@@ -27,6 +29,10 @@ class _ChatPaneState extends State<ChatPane> {
   int previousMessageCount = 0;
   bool registered = false;
   bool _isPositioning = false;
+  bool _isNearBottom = true;
+  bool _isAutoScrolling = false;
+  int _scrollRequestId = 0;
+  int _unreadCount = 0;
 
   bool get canSend => textEditingController.text.trim().isNotEmpty;
 
@@ -38,6 +44,7 @@ class _ChatPaneState extends State<ChatPane> {
     textEditingController = TextEditingController(text: _data.draftText);
 
     textEditingController.addListener(syncText);
+    listViewController.addListener(_onScroll);
   }
 
   @override
@@ -51,6 +58,7 @@ class _ChatPaneState extends State<ChatPane> {
   @override
   void dispose() {
     textEditingController.removeListener(syncText);
+    listViewController.removeListener(_onScroll);
     textEditingController.dispose();
     listViewController.dispose();
     focusNode.dispose();
@@ -89,6 +97,58 @@ class _ChatPaneState extends State<ChatPane> {
     provider.reloadMessagesFromRuntime();
   }
 
+  void _onScroll() {
+    if (!listViewController.hasClients || _isPositioning || _isAutoScrolling) {
+      return;
+    }
+    final position = listViewController.position;
+    final nearBottom =
+        (position.maxScrollExtent - position.pixels) <= _bottomThreshold;
+    if (nearBottom != _isNearBottom || (nearBottom && _unreadCount > 0)) {
+      setState(() {
+        _isNearBottom = nearBottom;
+        if (nearBottom) _unreadCount = 0;
+      });
+    }
+  }
+
+  void _scrollToBottom() {
+    final requestId = ++_scrollRequestId;
+    _isAutoScrolling = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || requestId != _scrollRequestId) return;
+      if (!widget.isVisible || !listViewController.hasClients) {
+        _isAutoScrolling = false;
+        return;
+      }
+      if (!_isNearBottom || _unreadCount > 0) {
+        setState(() {
+          _isNearBottom = true;
+          _unreadCount = 0;
+        });
+      }
+      final target = listViewController.position.maxScrollExtent;
+      listViewController
+          .animateTo(
+            target,
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOut,
+          )
+          .whenComplete(() {
+            if (!mounted || requestId != _scrollRequestId) return;
+            _isAutoScrolling = false;
+            if (!widget.isVisible || !listViewController.hasClients) return;
+            final position = listViewController.position;
+            if ((position.pixels - target).abs() < 1.0 &&
+                position.maxScrollExtent - position.pixels >= 1.0) {
+              _jumpToBottom(remainingAttempts: 3);
+              return;
+            }
+            _onScroll();
+          });
+    });
+  }
+
   void _jumpToBottom({int remainingAttempts = 5}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -101,8 +161,12 @@ class _ChatPaneState extends State<ChatPane> {
       final position = listViewController.position;
       final target = position.maxScrollExtent;
       if (remainingAttempts <= 0 || (target - position.pixels).abs() < 1.0) {
-        if (_isPositioning) {
-          setState(() => _isPositioning = false);
+        if (_isPositioning || !_isNearBottom || _unreadCount > 0) {
+          setState(() {
+            _isPositioning = false;
+            _isNearBottom = true;
+            _unreadCount = 0;
+          });
         }
         return;
       }
@@ -111,9 +175,13 @@ class _ChatPaneState extends State<ChatPane> {
     });
   }
 
-  void _handleMessageCountChange(int messageCount) {
+  void _handleMessageCountChange(List<Message> messages) {
+    final messageCount = messages.length;
     if (messageCount == 0) {
       previousMessageCount = 0;
+      _isNearBottom = true;
+      _unreadCount = 0;
+      return;
     }
 
     if (!widget.isVisible) return;
@@ -121,18 +189,14 @@ class _ChatPaneState extends State<ChatPane> {
     if (messageCount > previousMessageCount) {
       if (previousMessageCount == 0) {
         _isPositioning = true;
+        _isNearBottom = true;
+        _unreadCount = 0;
         _jumpToBottom();
+      } else if (_isNearBottom || messages.last is UserMessage) {
+        _unreadCount = 0;
+        _scrollToBottom();
       } else {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !widget.isVisible || !listViewController.hasClients) {
-            return;
-          }
-          listViewController.animateTo(
-            listViewController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 400),
-            curve: Curves.easeOut,
-          );
-        });
+        _unreadCount += messageCount - previousMessageCount;
       }
     }
 
@@ -206,7 +270,7 @@ class _ChatPaneState extends State<ChatPane> {
                 child: Consumer<PancakeProvider>(
                   builder: (context, provider, child) {
                     final messages = provider.data.messages;
-                    _handleMessageCountChange(messages.length);
+                    _handleMessageCountChange(messages);
 
                     if (messages.isEmpty) {
                       if (provider.data.phase == RuntimePhase.connecting ||
@@ -216,24 +280,59 @@ class _ChatPaneState extends State<ChatPane> {
                       }
                       return _EmptyMessagePlaceholder();
                     }
-                    return AnimatedOpacity(
-                      opacity: _isPositioning ? 0 : 1,
-                      duration: _isPositioning
-                          ? Duration.zero
-                          : const Duration(milliseconds: 120),
-                      curve: Curves.easeOut,
-                      child: ListView.builder(
-                        controller: listViewController,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                    final showScrollToBottom =
+                        !_isPositioning && !_isNearBottom;
+                    return Stack(
+                      children: [
+                        AnimatedOpacity(
+                          opacity: _isPositioning ? 0 : 1,
+                          duration: _isPositioning
+                              ? Duration.zero
+                              : const Duration(milliseconds: 120),
+                          curve: Curves.easeOut,
+                          child: ListView.builder(
+                            controller: listViewController,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            itemBuilder: (context, index) {
+                              final message = messages[index];
+                              return _MessageContainerWidget(message: message);
+                            },
+                            itemCount: messages.length,
+                          ),
                         ),
-                        itemBuilder: (context, index) {
-                          final message = messages[index];
-                          return _MessageContainerWidget(message: message);
-                        },
-                        itemCount: messages.length,
-                      ),
+                        Positioned(
+                          right: 16,
+                          bottom: 16,
+                          child: IgnorePointer(
+                            ignoring: !showScrollToBottom,
+                            child: AnimatedScale(
+                              scale: showScrollToBottom ? 1 : 0.8,
+                              duration: const Duration(milliseconds: 160),
+                              curve: Curves.easeOut,
+                              child: AnimatedOpacity(
+                                opacity: showScrollToBottom ? 1 : 0,
+                                duration: const Duration(milliseconds: 160),
+                                curve: Curves.easeOut,
+                                child: Badge.count(
+                                  count: _unreadCount,
+                                  maxCount: 99,
+                                  isLabelVisible: _unreadCount > 0,
+                                  child: FloatingActionButton.small(
+                                    heroTag: null,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    onPressed: _scrollToBottom,
+                                    child: const Icon(Icons.arrow_downward),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
