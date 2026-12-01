@@ -53,7 +53,8 @@ func run() error {
 	}
 
 	// TODO: LLM List
-	llmClient := provider.NewOpenAIProvider(cfg.LLMProvider.BaseURL, cfg.LLMProvider.Secret, cfg.LLMProvider.Model)
+	defaultProvider := cfg.LLM.Providers[cfg.LLM.Default]
+	llmClient := provider.NewOpenAIProvider(defaultProvider.BaseURL, defaultProvider.Secret, defaultProvider.Model)
 
 	personality := state.BigFive{
 		Openness:          cfg.BigFive.Openness,

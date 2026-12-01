@@ -108,14 +108,19 @@ type LLMProvider struct {
 	Model   string
 }
 
+type LLM struct {
+	Default   string
+	Providers map[string]LLMProvider
+}
+
 type Config struct {
-	Nickname    string
-	LogLevel    LogLevel
-	BigFive     BigFive
-	Prompt      Prompt
-	Gateways    Gateways
-	Initiative  Initiative
-	LLMProvider LLMProvider
+	Nickname   string
+	LogLevel   LogLevel
+	BigFive    BigFive
+	Prompt     Prompt
+	Gateways   Gateways
+	Initiative Initiative
+	LLM        LLM
 }
 
 var defaultBigFive = BigFive{
@@ -304,24 +309,40 @@ func Parse(data []byte) (Config, []ywarning.Warning, error) {
 		required("llm.providers")
 	}
 
-	defaultProviderFound := false
+	config.LLM.Providers = make(map[string]LLMProvider, len(f.LLM.Providers))
 
 	for i, p := range f.LLM.Providers {
 		if p.Enabled == nil || p.Name == nil || p.BaseUrl == nil || p.Secret == nil || p.Model == nil {
 			incomplete(fmt.Sprintf("llm.providers[%v]", i))
 			continue
 		}
-		if *p.Enabled && f.LLM.DefaultProvider != nil &&
-			*f.LLM.DefaultProvider == *p.Name {
-			config.LLMProvider = LLMProvider{
-				Enabled: true,
-				Name:    *p.Name,
-				BaseURL: *p.BaseUrl,
-				Secret:  *p.Secret,
-				Model:   *p.Model,
-			}
+
+		name := strings.TrimSpace(*p.Name)
+		if name == "" {
+			errs = append(errs, fmt.Errorf("llm.providers[%v].name cannot be empty: %w", i, yerror.ErrFieldInvalid))
+			continue
+		}
+
+		if _, exists := config.LLM.Providers[name]; exists {
+			errs = append(errs, fmt.Errorf("llm.providers[%v].name duplicate %q: %w", i, name, yerror.ErrFieldInvalid))
+			continue
+		}
+
+		config.LLM.Providers[name] = LLMProvider{
+			Enabled: *p.Enabled,
+			Name:    name,
+			BaseURL: *p.BaseUrl,
+			Secret:  *p.Secret,
+			Model:   *p.Model,
+		}
+	}
+
+	defaultProviderFound := false
+	if f.LLM.DefaultProvider != nil {
+		defaultName := strings.TrimSpace(*f.LLM.DefaultProvider)
+		if p, ok := config.LLM.Providers[defaultName]; ok && p.Enabled {
+			config.LLM.Default = defaultName
 			defaultProviderFound = true
-			break
 		}
 	}
 
