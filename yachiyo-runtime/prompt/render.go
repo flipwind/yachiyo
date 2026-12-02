@@ -108,7 +108,7 @@ func Summary(s conversation.Summary) string {
 
 func JSONReminder() llm.Message {
 	return llm.Message{
-		Role:    llm.RoleSystem,
-		Content: "<PROCESS HINT> JSON MODE IS ENABLED. YOU MUST FOLLOW THE OUTPUT ROLE.",
+		Role:    llm.RoleUser,
+		Content: "<PROCESS HINT> JSON MODE IS ENABLED. YOU MUST FOLLOW THE JSON OUTPUT RULE.",
 	}
 }

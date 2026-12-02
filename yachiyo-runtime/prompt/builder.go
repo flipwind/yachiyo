@@ -113,16 +113,29 @@ func Build(in Input) []llm.Message {
 
 	msgs = append(msgs, statementPrompt)
 
+	if in.Cause == Initiative {
+		msgs = append(msgs, llm.Message{
+			Role:    llm.RoleUser,
+			Content: "<Yachiyo Runtime> Initiative trigger fired. Decide whether to reach out based on the current state and conversation history.",
+		})
+	}
+
 	ylog.Debug("Generated prompt list: %v", msgs)
 	return msgs
 }
 
 func BuildCompression(contextWindow conversation.Window, compressPrompt string, nickname string) []llm.Message {
 	var messages = HistoryPrompt(contextWindow, nickname)
-	messages = append(messages, llm.Message{
-		Role:    llm.RoleSystem,
-		Content: compressPrompt,
-	})
+	messages = append(messages,
+		llm.Message{
+			Role:    llm.RoleSystem,
+			Content: compressPrompt,
+		},
+		llm.Message{
+			Role:    llm.RoleUser,
+			Content: "<Yachiyo Runtime> Please compress and summarize the conversation history above according to the compression rules.",
+		},
+	)
 
 	return messages
 }

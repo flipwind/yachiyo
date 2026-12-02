@@ -1,0 +1,128 @@
+package prompt
+
+import (
+	"testing"
+	"time"
+	"yachiyo/yachiyo-runtime/conversation"
+	"yachiyo/yachiyo-runtime/event"
+	"yachiyo/yachiyo-runtime/llm"
+	"yachiyo/yachiyo-runtime/state"
+	"yachiyo/yachiyo-shared/address"
+)
+
+func lastNonSystemRole(msgs []llm.Message) llm.Role {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role != llm.RoleSystem {
+			return msgs[i].Role
+		}
+	}
+	return ""
+}
+
+func TestBuild_Passive(t *testing.T) {
+	now := time.Date(2030, 7, 21, 16, 16, 8, 0, time.UTC)
+	msgs := Build(Input{
+		Cause:        Passive,
+		Nickname:     "Yachiyo",
+		SystemPrompt: "persona",
+		Window: conversation.Window{
+			Events: []event.Event{
+				event.UserMessage{
+					Meta:     event.Meta{Timestamp: now},
+					Author:   "Iroha",
+					Platform: "Client",
+					Address:  address.Address{Content: "wsjson://client/1"},
+					Content:  "hello",
+				},
+			},
+		},
+		State: state.Snapshot{LastActive: now},
+	})
+
+	if len(msgs) != 3 {
+		t.Fatalf("len(msgs) = %d, want 3", len(msgs))
+	}
+	if msgs[0].Role != llm.RoleSystem || msgs[1].Role != llm.RoleUser || msgs[2].Role != llm.RoleSystem {
+		t.Errorf("unexpected roles: %q, %q, %q", msgs[0].Role, msgs[1].Role, msgs[2].Role)
+	}
+	if got := lastNonSystemRole(msgs); got != llm.RoleUser {
+		t.Errorf("last non-system role = %q, want %q", got, llm.RoleUser)
+	}
+}
+
+func TestBuild_InitiativeEndsWithUser(t *testing.T) {
+	now := time.Date(2030, 7, 21, 16, 16, 8, 0, time.UTC)
+	msgs := Build(Input{
+		Cause:        Initiative,
+		Nickname:     "Yachiyo",
+		SystemPrompt: "persona",
+		Window: conversation.Window{
+			Events: []event.Event{
+				event.UserMessage{
+					Meta:     event.Meta{Timestamp: now},
+					Author:   "Iroha",
+					Platform: "Client",
+					Content:  "good night",
+				},
+				event.AssistantMessage{
+					Meta:    event.Meta{Timestamp: now.Add(time.Second)},
+					Content: []string{"good night~"},
+				},
+			},
+		},
+		State: state.Snapshot{LastActive: now},
+	})
+
+	if len(msgs) != 5 {
+		t.Fatalf("len(msgs) = %d, want 5", len(msgs))
+	}
+	if got := lastNonSystemRole(msgs); got != llm.RoleUser {
+		t.Errorf("last non-system role = %q, want %q", got, llm.RoleUser)
+	}
+	if msgs[len(msgs)-1].Role != llm.RoleUser {
+		t.Errorf("last message role = %q, want %q", msgs[len(msgs)-1].Role, llm.RoleUser)
+	}
+}
+
+func TestBuildCompression_AssistantEndingHistory(t *testing.T) {
+	now := time.Date(2030, 7, 21, 16, 16, 8, 0, time.UTC)
+	summary := conversation.Summary{
+		CreateAt: now,
+		Content:  "# 长期信息\n旧摘要",
+	}
+	msgs := BuildCompression(conversation.Window{
+		Summary: &summary,
+		Events: []event.Event{
+			event.UserMessage{
+				Meta:     event.Meta{Timestamp: now},
+				Author:   "Iroha",
+				Platform: "Client",
+				Content:  "hi",
+			},
+			event.AssistantMessage{
+				Meta:    event.Meta{Timestamp: now.Add(time.Second)},
+				Content: []string{"hello!"},
+			},
+		},
+	}, "compress rules", "Yachiyo")
+
+	if len(msgs) != 5 {
+		t.Fatalf("len(msgs) = %d, want 5", len(msgs))
+	}
+	if msgs[len(msgs)-2].Role != llm.RoleSystem || msgs[len(msgs)-2].Content != "compress rules" {
+		t.Errorf("second-to-last message = %+v, want system compress rules", msgs[len(msgs)-2])
+	}
+	if msgs[len(msgs)-1].Role != llm.RoleUser {
+		t.Errorf("last message role = %q, want %q", msgs[len(msgs)-1].Role, llm.RoleUser)
+	}
+	if got := lastNonSystemRole(msgs); got != llm.RoleUser {
+		t.Errorf("last non-system role = %q, want %q", got, llm.RoleUser)
+	}
+}
+
+func TestJSONReminder_IsUserRole(t *testing.T) {
+	msg := JSONReminder()
+	if msg.Role != llm.RoleUser {
+		t.Errorf("JSONReminder().Role = %q, want %q", msg.Role, llm.RoleUser)
+	}
+}
