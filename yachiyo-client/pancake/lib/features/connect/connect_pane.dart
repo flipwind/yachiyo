@@ -1,362 +1,622 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/application/settings/settings.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/core/network/connection.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 class ConnectPane extends StatefulWidget {
   const ConnectPane({super.key});
 
   @override
-  State<StatefulWidget> createState() => _ConnectPaneState();
+  State<ConnectPane> createState() => _ConnectPaneState();
 }
 
 class _ConnectPaneState extends State<ConnectPane> {
-  final TextEditingController _addressEditingController =
-      TextEditingController();
-  final TextEditingController _nameEditingController = TextEditingController();
-  final TextEditingController _idEditingController = TextEditingController();
+  final _addressController = TextEditingController();
 
-  bool loading = false;
-  String? _errorText;
+  bool _connectInProgress = false;
+  bool _showSpinner = false;
+  Timer? _spinnerTimer;
 
-  Future<void> onServerAddrChange() async {
-    final status = context.read<PancakeProvider>().status;
-    if (status == ConnectionStatus.connecting) return;
-    setState(() {
-      loading = true;
-    });
-
-    final provider = context.read<PancakeProvider>();
-    final addr = _addressEditingController.text;
-    await provider.changeServerAddr(addr);
-    await provider.connect();
-
-    setState(() {
-      loading = false;
-    });
-  }
-
-  void setErrorText(String? text) {
-    setState(() {
-      _errorText = text;
-    });
-  }
-
-  Future<void> onIdentityChanged() async {
-    setErrorText(null);
-    final provider = context.read<PancakeProvider>();
-    bool isUUID(String value) {
-      return RegExp(
-        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-      ).hasMatch(value);
+  void _updateSpinner(bool waitingForConnection) {
+    if (waitingForConnection) {
+      _spinnerTimer ??= Timer(const Duration(milliseconds: 250), () {
+        setState(() => _showSpinner = true);
+      });
+    } else {
+      _spinnerTimer?.cancel();
+      _spinnerTimer = null;
+      _showSpinner = false;
     }
-
-    if (isUUID(_idEditingController.text) == false) {
-      setErrorText("Client ID should be a UUID.");
-      return;
-    }
-
-    provider.changeClientName(_nameEditingController.text);
-    provider.changeClientID(_idEditingController.text);
-    provider.pushSnackbarMessage("Successfully changed identity.");
   }
 
-  Future<void> onClientIDRandom() async {
+  Future<void> _connect() async {
     final provider = context.read<PancakeProvider>();
-    await provider.randomClientID();
-    _idEditingController.text = provider.identity.clientID;
+    if (_connectInProgress || provider.status == ConnectionStatus.connecting) return;
+
+    setState(() => _connectInProgress = true);
+
+    try {
+      await provider.changeServerAddr(_addressController.text);
+      await provider.connect();
+    } catch (e) {
+      provider.pushSnackbarMessage("Failed to connect: $e");
+    } finally {
+      if (mounted) setState(() => _connectInProgress = false);
+    }
+  }
+
+  void _showIdentityBottomSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => const _IdentityBottomSheet(),
+    );
   }
 
   @override
   void initState() {
     super.initState();
-    final provider = context.read<PancakeProvider>();
-    _addressEditingController.text = provider.data.serverAddr;
-    _nameEditingController.text = provider.identity.clientName;
-    _idEditingController.text = provider.identity.clientID;
+    _addressController.text =
+        context.read<PancakeProvider>().data.serverAddr;
+  }
+
+  @override
+  void dispose() {
+    _spinnerTimer?.cancel();
+    _addressController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final texts = Theme.of(context).textTheme;
-    final registered = context.watch<PancakeProvider>().data.registered;
+    final theme = Theme.of(context);
+    final texts = theme.textTheme;
+    final colors = theme.colorScheme;
+    final provider = context.watch<PancakeProvider>();
+    final data = provider.data;
+    final registered = data.registered;
+    final isConnecting = _connectInProgress || data.phase == RuntimePhase.connecting;
+    final canDisconnect =
+        registered || provider.status == ConnectionStatus.connected;
+    final waitingForConnection = isConnecting && !canDisconnect;
+    _updateSpinner(waitingForConnection);
     final settingsController = context.watch<SettingsController>();
     final settings = settingsController.settings;
+    final runtimeName = data.runtimeName.isEmpty ? "Runtime" : data.runtimeName;
+    final version = data.runtimeVersion;
+    final connectedLabel = version.isEmpty
+        ? "Connected to $runtimeName"
+        : "Connected to $runtimeName @$version";
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      child: Padding(
-        padding: EdgeInsetsGeometry.symmetric(vertical: 12, horizontal: 20),
-        child: Column(
-          spacing: 16,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ClientIdentityHeader(onEditIdentity: _showIdentityBottomSheet),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              spacing: 16,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Connect to the runtime.", style: texts.titleLarge),
-                Text("pursuing your communication.", style: texts.bodyMedium),
-              ],
-            ),
-            TextField(
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                prefixIcon: Icon(Icons.link),
-                labelText: "Runtime Address",
-              ),
-              controller: _addressEditingController,
-              onSubmitted: (value) => onServerAddrChange(),
-            ),
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: loading || registered
-                        ? null
-                        : () => onServerAddrChange(),
-                    icon: loading
-                        ? SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(strokeWidth: 3),
-                          )
-                        : Icon(registered ? Icons.done : Icons.north_east),
-                    label: Text(registered ? "Connected" : "Connect"),
+                Material(
+                  color: colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(24),
+                  clipBehavior: Clip.antiAlias,
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeInOut,
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              Icon(Icons.link, color: colors.onSurfaceVariant),
+                              Expanded(
+                                child: TextField(
+                                  enabled: !canDisconnect && !isConnecting,
+                                  controller: _addressController,
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    hintText: "Runtime Address",
+                                  ),
+                                  onSubmitted: (_) => _connect(),
+                                ),
+                              ),
+                              FilledButton(
+                                onPressed: waitingForConnection
+                                    ? null
+                                    : (canDisconnect ? provider.disconnect : _connect),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: canDisconnect
+                                      ? colors.surfaceContainerHighest
+                                      : colors.secondaryContainer,
+                                  foregroundColor: canDisconnect
+                                      ? colors.onSurfaceVariant
+                                      : colors.onSecondaryContainer,
+                                  elevation: 0,
+                                  splashFactory: NoSplash.splashFactory,
+                                  fixedSize: const Size(112, 40),
+                                  padding: EdgeInsets.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  child: _showSpinner
+                                      ? const SizedBox(
+                                          key: ValueKey("loading"),
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : Row(
+                                          key: ValueKey(canDisconnect),
+                                          mainAxisSize: MainAxisSize.min,
+                                          spacing: 6,
+                                          children: [
+                                            Icon(
+                                              canDisconnect
+                                                  ? Icons.link_off
+                                                  : Icons.north_east,
+                                              size: 18,
+                                            ),
+                                            Text(
+                                              canDisconnect ? "Break" : "Connect",
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (registered) ...[
+                          Divider(
+                            height: 1,
+                            thickness: 0.5,
+                            color: colors.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                            child: Row(
+                              spacing: 12,
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  child: Icon(
+                                    Icons.check,
+                                    size: 18,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    connectedLabel,
+                                    style: texts.bodyMedium?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-                Consumer<PancakeProvider>(
-                  builder: (context, provider, child) {
-                    return AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      child: SizedBox(
-                        width: registered ? null : 0,
-                        child: registered
-                            ? OutlinedButton(
-                                onPressed: () => provider.disconnect(),
-                                child: Text("Break"),
-                              )
-                            : SizedBox.shrink(),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            Divider(thickness: 0.5),
-            ExpansionTile(
-              leading: Icon(Icons.fingerprint),
-              title: Text("Identity of this client", style: texts.titleMedium),
-              shape: Border(),
-              tilePadding: EdgeInsets.symmetric(),
-              childrenPadding: EdgeInsetsGeometry.symmetric(vertical: 8),
-              children: [
-                Column(
+                Divider(),
+                Row(
                   spacing: 12,
                   children: [
-                    TextField(
-                      enabled: !registered,
-                      controller: _nameEditingController,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        labelText: "Client Name",
-                      ),
-                    ),
-                    TextField(
-                      enabled: !registered,
-                      controller: _idEditingController,
-                      decoration: InputDecoration(
-                        errorText: _errorText,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        labelText: "Client ID/UUID",
-                      ),
-                    ),
-                    Text(
-                      "The same Client ID refers to the same buddy for the runtime.",
-                      style: texts.bodySmall,
-                    ),
-                    if (registered)
-                      Text("*Disconnect to change.", style: texts.labelSmall),
-
-                    Row(
-                      spacing: 8,
+                    Icon(Icons.settings, size: 24),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FilledButton(
-                          onPressed: registered
-                              ? null
-                              : () => onIdentityChanged(),
-                          child: Text("Save"),
-                        ),
-                        TextButton(
-                          onPressed: registered
-                              ? null
-                              : () => onClientIDRandom(),
-                          child: Text("Random ID"),
-                        ),
-                        IconButton(
-                          onPressed: registered
-                              ? null
-                              : () async {
-                                  await Clipboard.setData(
-                                    ClipboardData(
-                                      text: _idEditingController.text,
-                                    ),
-                                  );
-                                },
-                          icon: Icon(Icons.copy),
-                          iconSize: 16,
+                        Text("Settings", style: texts.titleMedium),
+                        Text(
+                          "About application performance",
+                          style: texts.bodyMedium,
                         ),
                       ],
                     ),
                   ],
                 ),
-              ],
-            ),
-            _RuntimeIdentityWidget(),
-            Divider(),
-            Row(
-              spacing: 12,
-              children: [
-                Icon(Icons.settings, size: 24),
                 Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
                   children: [
-                    Text("Settings", style: texts.titleMedium),
-                    Text(
-                      "About application performance",
-                      style: texts.bodyMedium,
+                    Material(
+                      color: colors.surfaceContainer,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                        bottom: Radius.circular(4),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SwitchListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        secondary: const Icon(Icons.refresh),
+                        title: const Text("Auto reconnect"),
+                        subtitle: const Text("Reconnect once when App starts."),
+                        value: settings.enableReconnectOnStart,
+                        onChanged:
+                            settingsController.setEnableReconnectOnStart,
+                      ),
+                    ),
+                    Material(
+                      color: colors.surfaceContainer,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(4),
+                        bottom: Radius.circular(24),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.only(
+                          left: 16,
+                          right: 8,
+                          top: 4,
+                          bottom: 4,
+                        ),
+                        leading: const Icon(Icons.palette_outlined),
+                        title: const Text("Theme"),
+                        trailing: _ThemeMenuButton(
+                          value: settings.themeMode,
+                          onChanged: settingsController.setThemeMode,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ],
             ),
-            Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.refresh),
-                  title: Text("Auto reconnect"),
-                  subtitle: Text("Reconnect once when App starts."),
-                  trailing: Switch(
-                    value: settings.enableReconnectOnStart,
-                    onChanged: (choice) {
-                      settingsController.setEnableReconnectOnStart(choice);
-                    },
-                  ),
-                ),
-                ListTile(
-                  leading: Icon(Icons.palette_outlined),
-                  title: Text("Auto theme"),
-                  subtitle: Text("Follow the system."),
-                  trailing: DropdownMenu(
-                    textAlign: TextAlign.center,
-                    width: 100,
-                    selectOnly: true,
-                    showTrailingIcon: false,
-                    inputDecorationTheme: InputDecorationTheme(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                    ),
-                    menuStyle: MenuStyle(
-                      shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(25),
-                        ),
-                      ),
-                    ),
-                    dropdownMenuEntries: <DropdownMenuEntry>[
-                      DropdownMenuEntry(
-                        value: ThemeModeType.system,
-                        label: "System",
-                        leadingIcon: Icon(Icons.contrast),
-                      ),
-                      DropdownMenuEntry(
-                        value: ThemeModeType.dark,
-                        label: "Dark",
-                        leadingIcon: Icon(Icons.dark_mode_outlined),
-                      ),
-                      DropdownMenuEntry(
-                        value: ThemeModeType.light,
-                        label: "Light",
-                        leadingIcon: Icon(Icons.light_mode_outlined),
-                      ),
-                    ],
-                    onSelected: (value) {
-                      settingsController.setThemeMode(value);
-                    },
-                    initialSelection: settings.themeMode,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _RuntimeIdentityWidget extends StatelessWidget {
+class _IdentityBottomSheet extends StatefulWidget {
+  const _IdentityBottomSheet();
+
+  @override
+  State<_IdentityBottomSheet> createState() => _IdentityBottomSheetState();
+}
+
+class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _idController;
+  String? _clientIdError;
+
+  @override
+  void initState() {
+    super.initState();
+    final identity = context.read<PancakeProvider>().identity;
+    _nameController = TextEditingController(text: identity.clientName);
+    _idController = TextEditingController(text: identity.clientID);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _idController.dispose();
+    super.dispose();
+  }
+
+  static final _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  void _saveIdentity() {
+    final clientId = _idController.text;
+    if (!_uuidRegex.hasMatch(clientId)) {
+      setState(() => _clientIdError = "Client ID should be a UUID.");
+      return;
+    }
+    final provider = context.read<PancakeProvider>();
+    provider.changeClientName(_nameController.text);
+    provider.changeClientID(clientId);
+    provider.pushSnackbarMessage("Successfully changed identity.");
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = Theme.of(context).textTheme;
+    final registered = context.select(
+      (PancakeProvider provider) => provider.data.registered,
+    );
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 12,
+            children: [
+              const Icon(Icons.fingerprint),
+              Text("Client Identity", style: texts.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            enabled: !registered,
+            controller: _nameController,
+            decoration: InputDecoration(
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              labelText: "Client Name",
+            ),
+          ),
+          TextField(
+            enabled: !registered,
+            controller: _idController,
+            decoration: InputDecoration(
+              errorText: _clientIdError,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              labelText: "Client ID/UUID",
+            ),
+          ),
+          Text(
+            "The same Client ID refers to the same buddy for the runtime.",
+            style: texts.bodySmall,
+          ),
+          if (registered)
+            Text("*Disconnect to change.", style: texts.labelSmall),
+          Row(
+            spacing: 8,
+            children: [
+              FilledButton(
+                onPressed: registered ? null : _saveIdentity,
+                child: const Text("Save"),
+              ),
+              TextButton(
+                onPressed: registered
+                    ? null
+                    : () {
+                        _idController.text = const Uuid().v4();
+                        if (_clientIdError != null) {
+                          setState(() => _clientIdError = null);
+                        }
+                      },
+                child: const Text("Random ID"),
+              ),
+              IconButton(
+                onPressed: registered
+                    ? null
+                    : () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: _idController.text),
+                        );
+                      },
+                icon: const Icon(Icons.copy),
+                iconSize: 16,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientIdentityHeader extends StatelessWidget {
+  static const double _bannerHeight = 96;
+  static const double _avatarRadius = 38;
+
+  final VoidCallback onEditIdentity;
+
+  const _ClientIdentityHeader({required this.onEditIdentity});
+
   @override
   Widget build(BuildContext context) {
     final texts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final data = context.watch<PancakeProvider>().data;
+    final isDesktop = MediaQuery.sizeOf(context).width > 800;
+    final ringColor = isDesktop ? colors.surfaceContainerLow : colors.surface;
+    final identity = context.watch<PancakeProvider>().identity;
 
-    return Card.filled(
-      color: colors.secondaryContainer,
-      child: Padding(
-        padding: EdgeInsetsGeometry.symmetric(horizontal: 24, vertical: 16),
-        child: Column(
+    return Stack(
+      children: [
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
           children: [
-            Image.asset("assets/pancake.png", height: 64, width: 64),
-            Text("Now heartbeating.", style: texts.titleMedium),
-            SizedBox(height: 12),
-            for (var item in [
-              (
-                "Runtime",
-                data.runtimeName == "" ? "Maybe Yachiyo?" : data.runtimeName,
+            Container(
+              height: _bannerHeight,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    colors.primaryContainer,
+                    colors.secondaryContainer,
+                  ],
+                ),
               ),
-              (
-                "Version",
-                data.runtimeVersion == "" ? "Mystery!" : data.runtimeVersion,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                _avatarRadius + 10,
+                12,
+                8,
               ),
-              (
-                "Last Update",
-                data.registerTime == null
-                    ? "Later"
-                    : DateFormat("HH:mm").format(data.registerTime!),
-              ),
-            ])
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Text(
-                      item.$1,
-                      style: texts.bodyMedium!.copyWith(
-                        color: colors.onSecondaryContainer,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          identity.clientName,
+                          style: texts.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          identity.clientID,
+                          style: texts.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                  Expanded(child: Text(item.$2)),
+                  IconButton(
+                    onPressed: onEditIdentity,
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
                 ],
               ),
+            ),
           ],
         ),
-      ),
+        Positioned(
+          top: _bannerHeight - _avatarRadius,
+          left: 20,
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ringColor, width: 4),
+              color: colors.surfaceContainerHigh,
+            ),
+            child: ClipOval(
+              child: Image.asset(
+                "assets/pancake_icon.png",
+                width: _avatarRadius * 2,
+                height: _avatarRadius * 2,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeMenuButton extends StatefulWidget {
+  final ThemeModeType value;
+  final ValueChanged<ThemeModeType> onChanged;
+
+  const _ThemeMenuButton({required this.value, required this.onChanged});
+
+  @override
+  State<_ThemeMenuButton> createState() => _ThemeMenuButtonState();
+}
+
+class _ThemeMenuButtonState extends State<_ThemeMenuButton> {
+  static const _menuWidth = 180.0;
+  static const _themeLabels = {
+    ThemeModeType.system: "System",
+    ThemeModeType.light: "Light",
+    ThemeModeType.dark: "Dark",
+  };
+
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final texts = Theme.of(context).textTheme;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        Text(
+          _themeLabels[widget.value]!,
+          style: texts.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+        ),
+        MenuAnchor(
+          alignmentOffset: const Offset(36 - _menuWidth, 6),
+          onOpen: () => setState(() => _isOpen = true),
+          onClose: () => setState(() => _isOpen = false),
+          style: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(
+              colors.surfaceContainerHigh,
+            ),
+            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            minimumSize: const WidgetStatePropertyAll(Size(_menuWidth, 0)),
+            maximumSize: const WidgetStatePropertyAll(
+              Size(_menuWidth, double.infinity),
+            ),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+            ),
+          ),
+          menuChildren: [
+            for (final theme in _themeLabels.entries)
+              MenuItemButton(
+                onPressed: () => widget.onChanged(theme.key),
+                style: MenuItemButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 20,
+                  ),
+                ),
+                trailingIcon: widget.value == theme.key
+                    ? const Icon(Icons.check, size: 20)
+                    : const SizedBox(width: 20),
+                child: Text(theme.value, style: texts.bodyLarge),
+              ),
+          ],
+          builder: (context, controller, child) {
+            return IconButton(
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+              padding: EdgeInsets.zero,
+              icon: AnimatedRotation(
+                turns: _isOpen ? 0.5 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: const Icon(Icons.keyboard_arrow_down),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }

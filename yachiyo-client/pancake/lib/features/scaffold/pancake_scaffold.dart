@@ -133,10 +133,6 @@ class _MobileState extends State<_Mobile> {
     });
   }
 
-  void _switchConnectPage() {
-    widget.onPageChange(2);
-  }
-
   void _show(String message) {
     final colors = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -158,9 +154,9 @@ class _MobileState extends State<_Mobile> {
     return Scaffold(
       body: Column(
         children: [
-          _Head(switchConnectPage: _switchConnectPage),
+          _Head(),
           Divider(thickness: 0.6, height: 1),
-          SizedBox(height: 8),
+          if (widget.index != 2) SizedBox(height: 8),
           Expanded(
             child: _MobileContentLayer(
               page: widget.index,
@@ -215,10 +211,6 @@ class _CompactDesktopState extends State<_CompactDesktop> {
     });
   }
 
-  void _switchConnectPage() {
-    widget.onPageChange(3);
-  }
-
   void _show(String message) {
     final colors = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -244,13 +236,12 @@ class _CompactDesktopState extends State<_CompactDesktop> {
           _Rail(
             index: widget.index,
             onSelect: widget.onPageChange,
-            switchConnectPage: _switchConnectPage,
           ),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.max,
               children: [
-                _Head(switchConnectPage: _switchConnectPage, showIcon: false),
+                _Head(showIcon: false),
                 Expanded(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
@@ -324,7 +315,11 @@ class _CompactContentLayer extends StatelessWidget {
       case 2:
         return ObservePane();
       case 3:
-        return ConnectPane();
+        return Card(
+          margin: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+          clipBehavior: Clip.antiAlias,
+          child: ConnectPane(),
+        );
 
       // case 0
       default:
@@ -370,14 +365,12 @@ class _CompactContentLayer extends StatelessWidget {
 }
 
 class _Head extends StatelessWidget {
-  final VoidCallback switchConnectPage;
   final bool showIcon;
-  const _Head({required this.switchConnectPage, this.showIcon = true});
+  const _Head({this.showIcon = true});
 
   @override
   Widget build(BuildContext context) {
     final texts = Theme.of(context).textTheme;
-    final phase = context.watch<PancakeProvider>().data.phase;
 
     return SafeArea(
       bottom: false,
@@ -406,7 +399,6 @@ class _Head extends StatelessWidget {
                 ),
               ],
             ),
-            _StatusCapsule(onPress: switchConnectPage, phase: phase),
           ],
         ),
       ),
@@ -417,12 +409,10 @@ class _Head extends StatelessWidget {
 class _Rail extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelect;
-  final VoidCallback switchConnectPage;
 
   const _Rail({
     required this.index,
     required this.onSelect,
-    required this.switchConnectPage,
   });
 
   @override
@@ -584,68 +574,6 @@ class _Nav extends StatelessWidget {
                     ),
                   ),
                 ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusCapsule extends StatelessWidget {
-  final VoidCallback onPress;
-  final RuntimePhase phase;
-
-  String _phaseText(RuntimePhase p) {
-    switch (p) {
-      case RuntimePhase.offline:
-        return "Offline";
-      case RuntimePhase.connecting:
-        return "Connecting";
-      case RuntimePhase.online:
-        return "Online";
-    }
-  }
-
-  Color _phaseColor(RuntimePhase p) {
-    switch (p) {
-      case RuntimePhase.offline:
-        return Colors.grey;
-      case RuntimePhase.connecting:
-        return Colors.blue;
-      case RuntimePhase.online:
-        return Colors.lightGreenAccent;
-    }
-  }
-
-  const _StatusCapsule({required this.onPress, required this.phase});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final texts = Theme.of(context).textTheme;
-
-    return Material(
-      color: colors.secondaryContainer,
-      borderRadius: BorderRadius.circular(30),
-      child: InkWell(
-        onTap: onPress,
-        borderRadius: BorderRadius.circular(30),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            spacing: 8.0,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: _phaseColor(phase),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              Text(_phaseText(phase), style: texts.labelMedium),
-              Icon(Icons.expand_more, size: 16.0),
             ],
           ),
         ),
