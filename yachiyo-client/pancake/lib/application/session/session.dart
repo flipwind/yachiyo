@@ -43,13 +43,9 @@ class SessionMessageReload extends SessionEvent {
 }
 
 class SessionErrorMessage extends SessionEvent {
-  final String message;
-  SessionErrorMessage(this.message);
-}
-
-class SessionSelfErrorMessage extends SessionEvent {
-  final String message;
-  SessionSelfErrorMessage(this.message);
+  final String title;
+  final String description;
+  SessionErrorMessage(this.title, this.description);
 }
 
 class PancakeSession {
@@ -76,8 +72,8 @@ class PancakeSession {
       }
     });
 
-    _connection.errors.listen((errorMessage) {
-      _pushSessionEvent(SessionErrorMessage(errorMessage));
+    _connection.errors.listen((error) {
+      _pushSessionEvent(SessionErrorMessage(error.title, error.description));
     });
   }
 
@@ -100,7 +96,10 @@ class PancakeSession {
 
     if (!isUUID(id)) {
       _pushSessionEvent(
-        SessionSelfErrorMessage("Entered ClientID is not a valid uuid."),
+        SessionErrorMessage(
+          "Invalid Client ID",
+          "Please enter a valid UUID.",
+        ),
       );
       return;
     }
@@ -187,7 +186,10 @@ class PancakeSession {
             randomClientID();
           default:
             _pushSessionEvent(
-              SessionErrorMessage("register_error: ${data.errorType}"),
+              SessionErrorMessage(
+                "Registration Failed",
+                "Runtime rejected registration (${data.errorType}).",
+              ),
             );
             _sessionDisconnected();
         }
@@ -254,7 +256,12 @@ class PancakeSession {
         }
         _pushSessionEvent(SessionMessageReload(history));
       case ErrorMessage():
-        _pushSessionEvent(SessionErrorMessage("${data.code}: ${data.message}"));
+        _pushSessionEvent(
+          SessionErrorMessage(
+            "Runtime Error",
+            "${data.message} (${data.code})",
+          ),
+        );
     }
   }
 

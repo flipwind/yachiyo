@@ -4,6 +4,13 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 enum ConnectionStatus { disconnected, connecting, connected }
 
+class ConnectionError {
+  final String title;
+  final String description;
+
+  const ConnectionError(this.title, this.description);
+}
+
 class PancakeConnection {
   final logger = Logger();
 
@@ -20,8 +27,9 @@ class PancakeConnection {
   ConnectionStatus _status = ConnectionStatus.disconnected;
   ConnectionStatus get currentStatus => _status;
 
-  final StreamController<String> _errorMessage = StreamController<String>.broadcast();
-  Stream<String> get errors => _errorMessage.stream;
+  final StreamController<ConnectionError> _errorMessage =
+      StreamController<ConnectionError>.broadcast();
+  Stream<ConnectionError> get errors => _errorMessage.stream;
 
   void _setStatus(ConnectionStatus status) {
     _status = status;
@@ -32,8 +40,8 @@ class PancakeConnection {
     _channel?.sink.add(data);
   }
 
-  void _pushError(String message) {
-    _errorMessage.add(message);
+  void _pushError(String title, String description) {
+    _errorMessage.add(ConnectionError(title, description));
   }
 
   Future<void> disconnect() async {
@@ -71,19 +79,19 @@ class PancakeConnection {
           onError: (err) {
             if (_channel != channel) return;
             logger.e("Connection error: ${err.toString()}");
-            _pushError("Connection error: ${err.toString()}");
+            _pushError("Connection Interrupted", err.toString());
             _channel = null;
             _setStatus(ConnectionStatus.disconnected);
           },
         );
       } catch (e) {
         logger.e("Client connection failed: ${e.toString()}");
-        _pushError("Client connection failed: ${e.toString()}");
+        _pushError("Connection Failed", e.toString());
         _setStatus(ConnectionStatus.disconnected);
       }
     } catch (e) {
       logger.e("Client connection failed: ${e.toString()}");
-      _pushError("Client connection failed: ${e.toString()}");
+      _pushError("Connection Failed", e.toString());
       _setStatus(ConnectionStatus.disconnected);
     }
   }

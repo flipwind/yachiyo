@@ -45,7 +45,11 @@ class _ConnectPaneState extends State<ConnectPane> {
       await provider.changeServerAddr(_addressController.text);
       await provider.connect();
     } catch (e) {
-      provider.pushSnackbarMessage("Failed to connect: $e");
+      provider.pushNotification(
+        title: "Connection Failed",
+        description: "$e",
+        type: NotificationType.error,
+      );
     } finally {
       if (mounted) setState(() => _connectInProgress = false);
     }
@@ -328,17 +332,31 @@ class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
-  void _saveIdentity() {
+  Future<void> _saveIdentity() async {
     final clientId = _idController.text;
     if (!_uuidRegex.hasMatch(clientId)) {
       setState(() => _clientIdError = "Client ID should be a UUID.");
       return;
     }
     final provider = context.read<PancakeProvider>();
-    provider.changeClientName(_nameController.text);
-    provider.changeClientID(clientId);
-    provider.pushSnackbarMessage("Successfully changed identity.");
-    Navigator.of(context).pop();
+    try {
+      await provider.changeClientName(_nameController.text);
+      await provider.changeClientID(clientId);
+      if (!mounted) return;
+      provider.pushNotification(
+        title: "Identity Updated",
+        description: "Your client name and ID have been saved.",
+        type: NotificationType.success,
+      );
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      provider.pushNotification(
+        title: "Save Failed",
+        description: "$e",
+        type: NotificationType.error,
+      );
+    }
   }
 
   @override

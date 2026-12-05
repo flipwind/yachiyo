@@ -8,11 +8,20 @@ import 'package:pancake/core/model/state.dart';
 import 'package:pancake/core/network/connection.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum NotificationType { info, success, warning, error }
+
 sealed class ProviderEvent {}
 
-class EventSnackbarMessage extends ProviderEvent {
-  final String message;
-  EventSnackbarMessage(this.message);
+class EventNotification extends ProviderEvent {
+  final String title;
+  final String description;
+  final NotificationType type;
+
+  EventNotification({
+    required this.title,
+    required this.description,
+    this.type = NotificationType.info,
+  });
 }
 
 class PancakeProvider extends ChangeNotifier {
@@ -61,21 +70,29 @@ class PancakeProvider extends ChangeNotifier {
           _data.messagesLoaded = true;
 
         case SessionErrorMessage():
-          _eventController.add(EventSnackbarMessage(event.message));
-        case SessionSelfErrorMessage():
-          _pushSelfError(event.message);
+          pushNotification(
+            title: event.title,
+            description: event.description,
+            type: NotificationType.error,
+          );
       }
 
       notifyListeners();
     });
   }
 
-  void _pushSelfError(String message) {
-    _eventController.add(EventSnackbarMessage("pancake_error: $message"));
-  }
-
-  void pushSnackbarMessage(String message) {
-    _eventController.add(EventSnackbarMessage(message));
+  void pushNotification({
+    required String title,
+    required String description,
+    NotificationType type = NotificationType.info,
+  }) {
+    _eventController.add(
+      EventNotification(
+        title: title,
+        description: description,
+        type: type,
+      ),
+    );
   }
 
   static Future<PancakeProvider> create() async {
@@ -90,7 +107,11 @@ class PancakeProvider extends ChangeNotifier {
 
   bool sendMessage(String message) {
     if (data.registered != true || status != ConnectionStatus.connected) {
-      _pushSelfError("Client not connected");
+      pushNotification(
+        title: "Not Connected",
+        description: "Connect to a runtime before sending messages.",
+        type: NotificationType.warning,
+      );
       return false;
     }
 
@@ -120,14 +141,14 @@ class PancakeProvider extends ChangeNotifier {
     await _session.start(address);
   }
 
-  void changeClientID(String clientID) {
-    _session.changeClientID(clientID);
+  Future<void> changeClientID(String clientID) async {
+    await _session.changeClientID(clientID);
 
     notifyListeners();
   }
 
-  void changeClientName(String name) {
-    _session.changeClientName(name);
+  Future<void> changeClientName(String name) async {
+    await _session.changeClientName(name);
 
     notifyListeners();
   }

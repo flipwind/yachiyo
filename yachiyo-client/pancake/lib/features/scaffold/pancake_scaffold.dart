@@ -5,6 +5,7 @@ import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/features/chat/chat_pane.dart';
 import 'package:pancake/features/connect/connect_pane.dart';
+import 'package:pancake/features/notification/pancake_notification.dart';
 import 'package:pancake/features/observe/observe_pane.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +33,7 @@ const _desktopPage = [
 
 class _PancakeLayout extends State<PancakeScaffold> {
   final GlobalKey _chatPaneKey = GlobalKey();
+  late final StreamSubscription<ProviderEvent> _providerSubscription;
   PancakePageIndex _page = PancakePageIndex.space;
 
   void _select(PancakePageIndex page) {
@@ -46,9 +48,28 @@ class _PancakeLayout extends State<PancakeScaffold> {
     final provider = context.read<PancakeProvider>();
     final settings = context.read<SettingsController>();  // This only read once.
 
+    _providerSubscription = provider.events.listen((event) {
+      if (!mounted) return;
+      switch (event) {
+        case EventNotification():
+          PancakeNotification.show(
+            context,
+            title: event.title,
+            description: event.description,
+            type: event.type,
+          );
+      }
+    });
+
     if (settings.settings.enableReconnectOnStart == true) {
       provider.connect();
     }
+  }
+
+  @override
+  void dispose() {
+    _providerSubscription.cancel();
+    super.dispose();
   }
 
   @override
@@ -104,7 +125,7 @@ class _PancakeLayout extends State<PancakeScaffold> {
   }
 }
 
-class _Mobile extends StatefulWidget {
+class _Mobile extends StatelessWidget {
   final int index;
   final ValueChanged<int> onPageChange;
   final Widget chatPane;
@@ -114,40 +135,6 @@ class _Mobile extends StatefulWidget {
     required this.onPageChange,
     required this.chatPane,
   });
-  @override
-  State<StatefulWidget> createState() => _MobileState();
-}
-
-class _MobileState extends State<_Mobile> {
-  late final StreamSubscription<ProviderEvent> _providerSubsctiption;
-
-  @override
-  void initState() {
-    super.initState();
-    final provider = context.read<PancakeProvider>();
-    _providerSubsctiption = provider.events.listen((event) {
-      switch (event) {
-        case EventSnackbarMessage():
-          _show(event.message);
-      }
-    });
-  }
-
-  void _show(String message) {
-    final colors = Theme.of(context).colorScheme;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          spacing: 8,
-          children: [
-            Icon(Icons.info_outline, color: colors.onPrimary),
-            Expanded(child: Text(message, softWrap: true)),
-          ],
-        ),
-        behavior: SnackBarBehavior.fixed,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,31 +143,25 @@ class _MobileState extends State<_Mobile> {
         children: [
           _Head(),
           Divider(thickness: 0.6, height: 1),
-          if (widget.index != 2) SizedBox(height: 8),
+          if (index != 2) SizedBox(height: 8),
           Expanded(
             child: _MobileContentLayer(
-              page: widget.index,
-              pageSelect: widget.onPageChange,
-              chatPane: widget.chatPane,
+              page: index,
+              pageSelect: onPageChange,
+              chatPane: chatPane,
             ),
           ),
         ],
       ),
       bottomNavigationBar: _Nav(
-        index: widget.index,
-        onSelect: widget.onPageChange,
+        index: index,
+        onSelect: onPageChange,
       ),
     );
   }
-
-  @override
-  void dispose() {
-    _providerSubsctiption.cancel();
-    super.dispose();
-  }
 }
 
-class _CompactDesktop extends StatefulWidget {
+class _CompactDesktop extends StatelessWidget {
   final int ratio;
   final int index;
   final ValueChanged<int> onPageChange;
@@ -192,50 +173,15 @@ class _CompactDesktop extends StatefulWidget {
     required this.onPageChange,
     required this.chatPane,
   });
-  @override
-  State<StatefulWidget> createState() => _CompactDesktopState();
-}
-
-class _CompactDesktopState extends State<_CompactDesktop> {
-  late final StreamSubscription<ProviderEvent> _providerSubsctiption;
-
-  @override
-  void initState() {
-    super.initState();
-    final provider = context.read<PancakeProvider>();
-    _providerSubsctiption = provider.events.listen((event) {
-      switch (event) {
-        case EventSnackbarMessage():
-          _show(event.message);
-      }
-    });
-  }
-
-  void _show(String message) {
-    final colors = Theme.of(context).colorScheme;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          spacing: 8,
-          children: [
-            Icon(Icons.info_outline, color: colors.onPrimary),
-            Expanded(child: Text(message, softWrap: true)),
-          ],
-        ),
-        behavior: SnackBarBehavior.fixed,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final ratio = widget.ratio;
     return Scaffold(
       body: Row(
         children: [
           _Rail(
-            index: widget.index,
-            onSelect: widget.onPageChange,
+            index: index,
+            onSelect: onPageChange,
           ),
           Expanded(
             child: Column(
@@ -245,12 +191,12 @@ class _CompactDesktopState extends State<_CompactDesktop> {
                 Expanded(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: widget.index == 0 ? 1200 : 800,
+                      maxWidth: index == 0 ? 1200 : 800,
                     ),
                     child: _CompactContentLayer(
-                      page: widget.index,
-                      pageSelect: widget.onPageChange,
-                      chatPane: widget.chatPane,
+                      page: index,
+                      pageSelect: onPageChange,
+                      chatPane: chatPane,
                       ratio: ratio,
                     ),
                   ),
@@ -261,12 +207,6 @@ class _CompactDesktopState extends State<_CompactDesktop> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _providerSubsctiption.cancel();
-    super.dispose();
   }
 }
 
