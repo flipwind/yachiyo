@@ -200,7 +200,7 @@ class ProviderData {
     String? addr = await pref.getString("server_addr");
 
     if (addr == null) {
-      addr = "127.0.0.1:16899";
+      addr = "ws://127.0.0.1:16899/ws";
       await pref.setString("server_addr", addr);
     }
 
