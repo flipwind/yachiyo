@@ -6,6 +6,7 @@ import 'package:pancake/core/identity/identity.dart';
 import 'package:pancake/core/model/message.dart';
 import 'package:pancake/core/model/state.dart';
 import 'package:pancake/core/network/connection.dart';
+import 'package:pancake/features/notification/system_notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum NotificationType { info, success, warning, error }
@@ -62,8 +63,16 @@ class PancakeProvider extends ChangeNotifier {
         case SessionStateReceived():
           _data.runtimeState = event.state;
 
-        case SessionMessageAppend():
-          _data.messages.add(event.message);
+        case SessionMessageAppend(:final message):
+          _data.messages.add(message);
+          if (message is AssistantMessage) {
+            unawaited(
+              SystemNotificationService.instance.showMessageNotification(
+                title: _data.runtimeName.isEmpty ? 'Yachiyo' : _data.runtimeName,
+                body: message.content,
+              ),
+            );
+          }
 
         case SessionMessageReload():
           _data.messages = event.messages;
