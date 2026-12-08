@@ -7,6 +7,7 @@ import 'package:pancake/features/chat/chat_pane.dart';
 import 'package:pancake/features/connect/connect_pane.dart';
 import 'package:pancake/features/notification/pancake_notification.dart';
 import 'package:pancake/features/observe/observe_pane.dart';
+import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 class PancakeScaffold extends StatefulWidget {
@@ -52,12 +53,7 @@ class _PancakeLayout extends State<PancakeScaffold> {
       if (!mounted) return;
       switch (event) {
         case EventNotification():
-          PancakeNotification.show(
-            context,
-            title: event.title,
-            description: event.description,
-            type: event.type,
-          );
+          PancakeNotification.show(context, event);
       }
     });
 
@@ -357,6 +353,7 @@ class _Rail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 
@@ -390,9 +387,9 @@ class _Rail extends StatelessWidget {
                 spacing: 4,
                 children: [
                   for (var item in [
-                    (0, "Space", Icons.motion_photos_on_outlined),
-                    (1, "Chat", Icons.chat_bubble_outline),
-                    (2, "Observe", Icons.bubble_chart_outlined),
+                    (0, l10n.navSpace, Icons.motion_photos_on_outlined),
+                    (1, l10n.navChat, Icons.chat_bubble_outline),
+                    (2, l10n.navObserve, Icons.bubble_chart_outlined),
                   ])
                     SizedBox(
                       height: 64,
@@ -426,7 +423,7 @@ class _Rail extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    for (var item in [(3, "Connect", Icons.tune)])
+                    for (var item in [(3, l10n.navConnect, Icons.tune)])
                       SizedBox(
                         height: 64,
                         width: 64,
@@ -472,6 +469,7 @@ class _Nav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 
@@ -486,9 +484,9 @@ class _Nav extends StatelessWidget {
           child: Row(
             children: [
               for (var item in [
-                (0, "Chat", Icons.chat_bubble_outline),
-                (1, "Observe", Icons.bubble_chart_outlined),
-                (2, "Connect", Icons.tune),
+                (0, l10n.navChat, Icons.chat_bubble_outline),
+                (1, l10n.navObserve, Icons.bubble_chart_outlined),
+                (2, l10n.navConnect, Icons.tune),
               ])
                 Expanded(
                   child: InkWell(

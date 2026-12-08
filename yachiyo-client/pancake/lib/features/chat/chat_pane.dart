@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/core/model/message.dart';
+import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 class ChatPane extends StatefulWidget {
@@ -205,6 +206,7 @@ class _ChatPaneState extends State<ChatPane> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
 
     final provider = context.watch<PancakeProvider>();
@@ -387,7 +389,7 @@ class _ChatPaneState extends State<ChatPane> {
                             minLines: 1,
                             maxLines: 4,
                             decoration: InputDecoration(
-                              hintText: "How about your day...",
+                              hintText: l10n.chatInputHint,
                               border: InputBorder.none,
                             ),
                           ),
@@ -422,6 +424,7 @@ class _ChatPaneState extends State<ChatPane> {
 class _EmptyMessagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 
@@ -440,8 +443,8 @@ class _EmptyMessagePlaceholder extends StatelessWidget {
               child: Icon(Icons.forum_outlined),
             ),
           ),
-          Text("Chat", style: texts.titleMedium),
-          Text("Some experience, or just say Hello.", style: texts.bodyMedium),
+          Text(l10n.navChat, style: texts.titleMedium),
+          Text(l10n.chatEmptyDescription, style: texts.bodyMedium),
         ],
       ),
     );
@@ -454,6 +457,7 @@ class _MessageContainerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final texts = Theme.of(context).textTheme;
 
@@ -478,7 +482,7 @@ class _MessageContainerWidget extends StatelessWidget {
         isUser = false;
       case final UserMessage uMessage:
         profile = null;
-        nickname = "You";
+        nickname = l10n.chatYou;
         time = uMessage.time;
         content = uMessage.content;
         initiative = false;
@@ -515,7 +519,10 @@ class _MessageContainerWidget extends StatelessWidget {
                           spacing: 4,
                           children: [
                             Icon(Icons.auto_awesome, size: 10),
-                            Text("Initiatively came.", style: texts.bodySmall),
+                            Text(
+                              l10n.initiativeMessage,
+                              style: texts.bodySmall,
+                            ),
                           ],
                         ),
                       ),

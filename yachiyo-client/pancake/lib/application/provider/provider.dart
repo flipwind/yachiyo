@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pancake/application/session/session.dart';
 import 'package:pancake/core/identity/identity.dart';
+import 'package:pancake/core/model/client_notice.dart';
 import 'package:pancake/core/model/message.dart';
 import 'package:pancake/core/model/state.dart';
 import 'package:pancake/core/network/connection.dart';
@@ -14,13 +15,13 @@ enum NotificationType { info, success, warning, error }
 sealed class ProviderEvent {}
 
 class EventNotification extends ProviderEvent {
-  final String title;
-  final String description;
+  final ClientNotice notice;
+  final String detail;
   final NotificationType type;
 
   EventNotification({
-    required this.title,
-    required this.description,
+    required this.notice,
+    this.detail = '',
     this.type = NotificationType.info,
   });
 }
@@ -80,8 +81,8 @@ class PancakeProvider extends ChangeNotifier {
 
         case SessionErrorMessage():
           pushNotification(
-            title: event.title,
-            description: event.description,
+            notice: event.notice,
+            detail: event.detail,
             type: NotificationType.error,
           );
       }
@@ -91,14 +92,14 @@ class PancakeProvider extends ChangeNotifier {
   }
 
   void pushNotification({
-    required String title,
-    required String description,
+    required ClientNotice notice,
+    String detail = '',
     NotificationType type = NotificationType.info,
   }) {
     _eventController.add(
       EventNotification(
-        title: title,
-        description: description,
+        notice: notice,
+        detail: detail,
         type: type,
       ),
     );
@@ -117,8 +118,7 @@ class PancakeProvider extends ChangeNotifier {
   bool sendMessage(String message) {
     if (data.registered != true || status != ConnectionStatus.connected) {
       pushNotification(
-        title: "Not Connected",
-        description: "Connect to a runtime before sending messages.",
+        notice: ClientNotice.notConnected,
         type: NotificationType.warning,
       );
       return false;

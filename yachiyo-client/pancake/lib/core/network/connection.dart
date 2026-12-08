@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'package:logger/logger.dart';
+import 'package:pancake/core/model/client_notice.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 enum ConnectionStatus { disconnected, connecting, connected }
 
 class ConnectionError {
-  final String title;
-  final String description;
+  final ClientNotice notice;
+  final String detail;
 
-  const ConnectionError(this.title, this.description);
+  const ConnectionError(this.notice, this.detail);
 }
 
 class PancakeConnection {
@@ -40,8 +41,8 @@ class PancakeConnection {
     _channel?.sink.add(data);
   }
 
-  void _pushError(String title, String description) {
-    _errorMessage.add(ConnectionError(title, description));
+  void _pushError(ClientNotice notice, String detail) {
+    _errorMessage.add(ConnectionError(notice, detail));
   }
 
   Future<void> disconnect() async {
@@ -79,19 +80,19 @@ class PancakeConnection {
           onError: (err) {
             if (_channel != channel) return;
             logger.e("Connection error: ${err.toString()}");
-            _pushError("Connection Interrupted", err.toString());
+            _pushError(ClientNotice.connectionInterrupted, err.toString());
             _channel = null;
             _setStatus(ConnectionStatus.disconnected);
           },
         );
       } catch (e) {
         logger.e("Client connection failed: ${e.toString()}");
-        _pushError("Connection Failed", e.toString());
+        _pushError(ClientNotice.connectionFailed, e.toString());
         _setStatus(ConnectionStatus.disconnected);
       }
     } catch (e) {
       logger.e("Client connection failed: ${e.toString()}");
-      _pushError("Connection Failed", e.toString());
+      _pushError(ClientNotice.connectionFailed, e.toString());
       _setStatus(ConnectionStatus.disconnected);
     }
   }

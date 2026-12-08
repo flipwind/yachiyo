@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/settings/settings.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/features/scaffold/pancake_scaffold.dart';
+import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 class PancakeApp extends StatelessWidget {
@@ -38,6 +39,16 @@ class PancakeApp extends StatelessWidget {
           theme: createTheme(Brightness.light),
           darkTheme: createTheme(Brightness.dark),
           themeMode: themeMode,
+          locale: switch (settings.settings.language) {
+            AppLanguage.system => null,
+            AppLanguage.en => const Locale('en'),
+            AppLanguage.zh => const Locale('zh'),
+          },
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           // toastification 3.x reads the SDK Material theme in its overlay.
           builder: (context, child) {
             // ignore: deprecated_member_use

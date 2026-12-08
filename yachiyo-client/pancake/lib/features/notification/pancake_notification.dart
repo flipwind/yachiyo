@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
+import 'package:pancake/core/model/client_notice.dart';
+import 'package:pancake/l10n/app_localizations.dart';
 import 'package:toastification/toastification.dart';
 
 class PancakeNotification {
@@ -10,14 +12,10 @@ class PancakeNotification {
 
   static const Duration _defaultDuration = Duration(seconds: 5);
 
-  static void show(
-    BuildContext context, {
-    required String title,
-    required String description,
-    NotificationType type = NotificationType.info,
-  }) {
+  static void show(BuildContext context, EventNotification event) {
     final colors = Theme.of(context).colorScheme;
     final isDesktop = MediaQuery.sizeOf(context).width > 800;
+    final type = event.type;
 
     toastification.show(
       context: context,
@@ -27,15 +25,29 @@ class PancakeNotification {
       backgroundColor: colors.surfaceContainerHigh,
       foregroundColor: colors.onSurface,
       borderSide: BorderSide(color: colors.outlineVariant, width: 1.0),
-      title: Semantics(
-        liveRegion: true,
-        label: '$title. $description',
-        child: ExcludeSemantics(child: Text(title)),
+      title: Builder(
+        builder: (context) {
+          final l10n = AppLocalizations.of(context);
+          final (title, description) = _localizeNotice(l10n, event);
+          return Semantics(
+            liveRegion: true,
+            label: l10n.notificationAnnouncement(title, description),
+            child: ExcludeSemantics(child: Text(title)),
+          );
+        },
       ),
-      description: Text(
-        description,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      description: Builder(
+        builder: (context) {
+          final (_, description) = _localizeNotice(
+            AppLocalizations.of(context),
+            event,
+          );
+          return Text(
+            description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          );
+        },
       ),
       alignment: isDesktop ? Alignment.bottomCenter : Alignment.topCenter,
       autoCloseDuration: _defaultDuration,
@@ -47,11 +59,7 @@ class PancakeNotification {
           if (!context.mounted) return;
           showDialog<void>(
             context: context,
-            builder: (_) => _NotificationDetailDialog(
-              title: title,
-              description: description,
-              type: type,
-            ),
+            builder: (_) => _NotificationDetailDialog(event: event),
           );
         },
       ),
@@ -79,18 +87,43 @@ class PancakeNotification {
   }
 }
 
+(String title, String description) _localizeNotice(
+  AppLocalizations l10n,
+  EventNotification event,
+) {
+  return switch (event.notice) {
+    ClientNotice.connectionFailed => (l10n.connectionFailed, event.detail),
+    ClientNotice.connectionInterrupted => (
+      l10n.connectionInterrupted,
+      event.detail,
+    ),
+    ClientNotice.invalidClientId => (
+      l10n.invalidClientId,
+      l10n.invalidClientIdDescription,
+    ),
+    ClientNotice.registrationFailed => (
+      l10n.registrationFailed,
+      l10n.registrationFailedDescription(event.detail),
+    ),
+    ClientNotice.runtimeError => (l10n.runtimeError, event.detail),
+    ClientNotice.notConnected => (
+      l10n.notConnected,
+      l10n.notConnectedDescription,
+    ),
+    ClientNotice.identityUpdated => (
+      l10n.identityUpdated,
+      l10n.identityUpdatedDescription,
+    ),
+    ClientNotice.saveFailed => (l10n.saveFailed, event.detail),
+  };
+}
+
 enum _CopyState { idle, copied, failed }
 
 class _NotificationDetailDialog extends StatefulWidget {
-  final String title;
-  final String description;
-  final NotificationType type;
+  final EventNotification event;
 
-  const _NotificationDetailDialog({
-    required this.title,
-    required this.description,
-    required this.type,
-  });
+  const _NotificationDetailDialog({required this.event});
 
   @override
   State<_NotificationDetailDialog> createState() =>
@@ -102,11 +135,13 @@ class _NotificationDetailDialogState extends State<_NotificationDetailDialog> {
   Timer? _resetTimer;
 
   Future<void> _copyAll() async {
+    final (title, description) = _localizeNotice(
+      AppLocalizations.of(context),
+      widget.event,
+    );
     _CopyState nextState;
     try {
-      await Clipboard.setData(
-        ClipboardData(text: '${widget.title}\n${widget.description}'),
-      );
+      await Clipboard.setData(ClipboardData(text: '$title\n$description'));
       nextState = _CopyState.copied;
     } catch (_) {
       nextState = _CopyState.failed;
@@ -127,30 +162,30 @@ class _NotificationDetailDialogState extends State<_NotificationDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final (title, description) = _localizeNotice(l10n, widget.event);
     final colors = Theme.of(context).colorScheme;
-    final toastType = PancakeNotification._mapType(widget.type);
+    final toastType = PancakeNotification._mapType(widget.event.type);
     final accentColor =
-        PancakeNotification._resolvePrimaryColor(widget.type, colors) ??
+        PancakeNotification._resolvePrimaryColor(widget.event.type, colors) ??
         toastType.color;
     final (copyIcon, copyLabel) = switch (_copyState) {
-      _CopyState.idle => (Icons.copy_rounded, 'Copy'),
-      _CopyState.copied => (Icons.check_rounded, 'Copied'),
-      _CopyState.failed => (Icons.error_outline_rounded, 'Copy failed'),
+      _CopyState.idle => (Icons.copy_rounded, l10n.copy),
+      _CopyState.copied => (Icons.check_rounded, l10n.copied),
+      _CopyState.failed => (Icons.error_outline_rounded, l10n.copyFailed),
     };
 
     return AlertDialog(
       icon: Icon(toastType.icon, color: accentColor, size: 28),
-      title: Text(widget.title),
+      title: Text(title),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          child: SelectableText(widget.description),
-        ),
+        child: SingleChildScrollView(child: SelectableText(description)),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+          child: Text(l10n.close),
         ),
         FilledButton.tonal(
           onPressed: _copyAll,

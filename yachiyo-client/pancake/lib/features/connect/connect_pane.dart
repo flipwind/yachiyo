@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/application/settings/settings.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
+import 'package:pancake/core/model/client_notice.dart';
 import 'package:pancake/core/network/connection.dart';
 import 'package:pancake/features/keep_alive/android_keep_alive_service.dart';
+import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -18,7 +20,15 @@ class ConnectPane extends StatefulWidget {
 }
 
 class _ConnectPaneState extends State<ConnectPane> {
+  static const _settingsMenuPadding = EdgeInsets.only(
+    left: 16,
+    right: 8,
+    top: 4,
+    bottom: 4,
+  );
+
   final _addressController = TextEditingController();
+  final _languageMenuController = MenuController();
 
   bool _connectInProgress = false;
   bool _showSpinner = false;
@@ -48,8 +58,8 @@ class _ConnectPaneState extends State<ConnectPane> {
       await provider.connect();
     } catch (e) {
       provider.pushNotification(
-        title: "Connection Failed",
-        description: "$e",
+        notice: ClientNotice.connectionFailed,
+        detail: e.toString(),
         type: NotificationType.error,
       );
     } finally {
@@ -83,6 +93,7 @@ class _ConnectPaneState extends State<ConnectPane> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final texts = theme.textTheme;
     final colors = theme.colorScheme;
     final provider = context.watch<PancakeProvider>();
@@ -96,11 +107,13 @@ class _ConnectPaneState extends State<ConnectPane> {
     _updateSpinner(waitingForConnection);
     final settingsController = context.watch<SettingsController>();
     final settings = settingsController.settings;
-    final runtimeName = data.runtimeName.isEmpty ? "Runtime" : data.runtimeName;
+    final runtimeName = data.runtimeName.isEmpty
+        ? l10n.runtimeName
+        : data.runtimeName;
     final version = data.runtimeVersion;
     final connectedLabel = version.isEmpty
-        ? "Connected to $runtimeName"
-        : "Connected to $runtimeName @$version";
+        ? l10n.connectedTo(runtimeName)
+        : l10n.connectedToWithVersion(runtimeName, version);
 
     return SingleChildScrollView(
       child: Column(
@@ -134,10 +147,10 @@ class _ConnectPaneState extends State<ConnectPane> {
                                 child: TextField(
                                   enabled: !canDisconnect && !isConnecting,
                                   controller: _addressController,
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     border: InputBorder.none,
                                     isDense: true,
-                                    hintText: "Runtime Address",
+                                    hintText: l10n.runtimeAddress,
                                   ),
                                   onSubmitted: (_) => _connect(),
                                 ),
@@ -187,8 +200,8 @@ class _ConnectPaneState extends State<ConnectPane> {
                                             ),
                                             Text(
                                               canDisconnect
-                                                  ? "Break"
-                                                  : "Connect",
+                                                  ? l10n.disconnect
+                                                  : l10n.navConnect,
                                             ),
                                           ],
                                         ),
@@ -242,11 +255,8 @@ class _ConnectPaneState extends State<ConnectPane> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Settings", style: texts.titleMedium),
-                        Text(
-                          "About application performance",
-                          style: texts.bodyMedium,
-                        ),
+                        Text(l10n.settings, style: texts.titleMedium),
+                        Text(l10n.settingsDescription, style: texts.bodyMedium),
                       ],
                     ),
                   ],
@@ -267,8 +277,8 @@ class _ConnectPaneState extends State<ConnectPane> {
                           vertical: 4,
                         ),
                         secondary: const Icon(Icons.refresh),
-                        title: const Text("Auto reconnect"),
-                        subtitle: const Text("Reconnect once when App starts."),
+                        title: Text(l10n.autoReconnect),
+                        subtitle: Text(l10n.autoReconnectDescription),
                         value: settings.enableReconnectOnStart,
                         onChanged: settingsController.setEnableReconnectOnStart,
                       ),
@@ -286,26 +296,28 @@ class _ConnectPaneState extends State<ConnectPane> {
                                 vertical: 4,
                               ),
                               secondary: const Icon(Icons.link),
-                              title: const Text("Background keep-alive"),
-                              subtitle: const Text(
-                                "Keep the runtime connected in the background. Uses more battery.",
+                              title: Text(l10n.backgroundKeepAlive),
+                              subtitle: Text(
+                                l10n.backgroundKeepAliveDescription,
                               ),
                               value: settings.enableBackgroundKeepAlive,
                               onChanged: settingsController
                                   .setEnableBackgroundKeepAlive,
                             ),
                             if (settings.enableBackgroundKeepAlive)
-                              const ListTile(
-                                contentPadding: EdgeInsets.only(
+                              ListTile(
+                                contentPadding: const EdgeInsets.only(
                                   left: 16,
                                   right: 16,
                                   top: 8,
                                   bottom: 8,
                                 ),
-                                leading: Icon(Icons.battery_saver_outlined),
-                                title: Text("Battery optimization settings"),
+                                leading: const Icon(
+                                  Icons.battery_saver_outlined,
+                                ),
+                                title: Text(l10n.batteryOptimizationSettings),
                                 subtitle: Text(
-                                  "Long screen-off connections require a battery optimization exemption.",
+                                  l10n.batteryOptimizationDescription,
                                 ),
                                 onTap:
                                     AndroidKeepAliveService.openBatterySettings,
@@ -315,23 +327,56 @@ class _ConnectPaneState extends State<ConnectPane> {
                       ),
                     Material(
                       color: colors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(4),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: _settingsMenuPadding,
+                        leading: const Icon(Icons.palette_outlined),
+                        title: Text(l10n.theme),
+                        trailing: _SettingsMenuButton(
+                          labels: {
+                            ThemeModeType.system: l10n.themeSystem,
+                            ThemeModeType.light: l10n.themeLight,
+                            ThemeModeType.dark: l10n.themeDark,
+                          },
+                          value: settings.themeMode,
+                          onChanged: settingsController.setThemeMode,
+                        ),
+                      ),
+                    ),
+                    Material(
+                      color: colors.surfaceContainer,
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(4),
                         bottom: Radius.circular(24),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: ListTile(
-                        contentPadding: const EdgeInsets.only(
-                          left: 16,
-                          right: 8,
-                          top: 4,
-                          bottom: 4,
-                        ),
-                        leading: const Icon(Icons.palette_outlined),
-                        title: const Text("Theme"),
-                        trailing: _ThemeMenuButton(
-                          value: settings.themeMode,
-                          onChanged: settingsController.setThemeMode,
+                        contentPadding: _settingsMenuPadding,
+                        onTap: () => _languageMenuController.isOpen
+                            ? _languageMenuController.close()
+                            : _languageMenuController.open(),
+                        leading: const Icon(Icons.language),
+                        title: Text(l10n.language),
+                        trailing: _SettingsMenuButton(
+                          controller: _languageMenuController,
+                          labels: {
+                            AppLanguage.system: l10n.followSystemLanguage,
+                            AppLanguage.en: l10n.languageEnglish,
+                            AppLanguage.zh: l10n.languageChinese,
+                          },
+                          value: settings.language,
+                          onChanged: (language) async {
+                            try {
+                              await settingsController.setLanguage(language);
+                            } catch (e) {
+                              provider.pushNotification(
+                                notice: ClientNotice.saveFailed,
+                                detail: e.toString(),
+                                type: NotificationType.error,
+                              );
+                            }
+                          },
                         ),
                       ),
                     ),
@@ -356,7 +401,7 @@ class _IdentityBottomSheet extends StatefulWidget {
 class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _idController;
-  String? _clientIdError;
+  bool _invalidClientId = false;
 
   @override
   void initState() {
@@ -380,7 +425,7 @@ class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
   Future<void> _saveIdentity() async {
     final clientId = _idController.text;
     if (!_uuidRegex.hasMatch(clientId)) {
-      setState(() => _clientIdError = "Client ID should be a UUID.");
+      setState(() => _invalidClientId = true);
       return;
     }
     final provider = context.read<PancakeProvider>();
@@ -389,16 +434,15 @@ class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
       await provider.changeClientID(clientId);
       if (!mounted) return;
       provider.pushNotification(
-        title: "Identity Updated",
-        description: "Your client name and ID have been saved.",
+        notice: ClientNotice.identityUpdated,
         type: NotificationType.success,
       );
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       provider.pushNotification(
-        title: "Save Failed",
-        description: "$e",
+        notice: ClientNotice.saveFailed,
+        detail: e.toString(),
         type: NotificationType.error,
       );
     }
@@ -406,6 +450,7 @@ class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
     final registered = context.select(
       (PancakeProvider provider) => provider.data.registered,
@@ -426,7 +471,7 @@ class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
             spacing: 12,
             children: [
               const Icon(Icons.fingerprint),
-              Text("Client Identity", style: texts.titleMedium),
+              Text(l10n.clientIdentity, style: texts.titleMedium),
             ],
           ),
           const SizedBox(height: 4),
@@ -437,43 +482,41 @@ class _IdentityBottomSheetState extends State<_IdentityBottomSheet> {
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              labelText: "Client Name",
+              labelText: l10n.clientName,
             ),
           ),
           TextField(
             enabled: !registered,
             controller: _idController,
             decoration: InputDecoration(
-              errorText: _clientIdError,
+              errorText: _invalidClientId
+                  ? l10n.invalidClientIdDescription
+                  : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              labelText: "Client ID/UUID",
+              labelText: l10n.clientId,
             ),
           ),
-          Text(
-            "The same Client ID refers to the same buddy for the runtime.",
-            style: texts.bodySmall,
-          ),
-          if (registered)
-            Text("*Disconnect to change.", style: texts.labelSmall),
+          Text(l10n.clientIdentityDescription, style: texts.bodySmall),
+          if (registered) Text(l10n.disconnectToEdit, style: texts.labelSmall),
           Row(
             spacing: 8,
             children: [
               FilledButton(
                 onPressed: registered ? null : _saveIdentity,
-                child: const Text("Save"),
+                child: Text(l10n.save),
               ),
               TextButton(
                 onPressed: registered
                     ? null
                     : () {
                         _idController.text = const Uuid().v4();
-                        if (_clientIdError != null) {
-                          setState(() => _clientIdError = null);
+                        if (_invalidClientId) {
+                          setState(() => _invalidClientId = false);
                         }
                       },
-                child: const Text("Random ID"),
+                child: Text(l10n.randomId),
               ),
               IconButton(
                 onPressed: registered
@@ -588,23 +631,25 @@ class _ClientIdentityHeader extends StatelessWidget {
   }
 }
 
-class _ThemeMenuButton extends StatefulWidget {
-  final ThemeModeType value;
-  final ValueChanged<ThemeModeType> onChanged;
+class _SettingsMenuButton<T> extends StatefulWidget {
+  final MenuController? controller;
+  final Map<T, String> labels;
+  final T value;
+  final ValueChanged<T> onChanged;
 
-  const _ThemeMenuButton({required this.value, required this.onChanged});
+  const _SettingsMenuButton({
+    this.controller,
+    required this.labels,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
-  State<_ThemeMenuButton> createState() => _ThemeMenuButtonState();
+  State<_SettingsMenuButton<T>> createState() => _SettingsMenuButtonState<T>();
 }
 
-class _ThemeMenuButtonState extends State<_ThemeMenuButton> {
+class _SettingsMenuButtonState<T> extends State<_SettingsMenuButton<T>> {
   static const _menuWidth = 180.0;
-  static const _themeLabels = {
-    ThemeModeType.system: "System",
-    ThemeModeType.light: "Light",
-    ThemeModeType.dark: "Dark",
-  };
 
   bool _isOpen = false;
 
@@ -618,10 +663,11 @@ class _ThemeMenuButtonState extends State<_ThemeMenuButton> {
       spacing: 4,
       children: [
         Text(
-          _themeLabels[widget.value]!,
+          widget.labels[widget.value]!,
           style: texts.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
         MenuAnchor(
+          controller: widget.controller,
           alignmentOffset: const Offset(36 - _menuWidth, 6),
           onOpen: () => setState(() => _isOpen = true),
           onClose: () => setState(() => _isOpen = false),
@@ -642,19 +688,19 @@ class _ThemeMenuButtonState extends State<_ThemeMenuButton> {
             ),
           ),
           menuChildren: [
-            for (final theme in _themeLabels.entries)
+            for (final option in widget.labels.entries)
               MenuItemButton(
-                onPressed: () => widget.onChanged(theme.key),
+                onPressed: () => widget.onChanged(option.key),
                 style: MenuItemButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 20,
                   ),
                 ),
-                trailingIcon: widget.value == theme.key
+                trailingIcon: widget.value == option.key
                     ? const Icon(Icons.check, size: 20)
                     : const SizedBox(width: 20),
-                child: Text(theme.value, style: texts.bodyLarge),
+                child: Text(option.value, style: texts.bodyLarge),
               ),
           ],
           builder: (context, controller, child) {

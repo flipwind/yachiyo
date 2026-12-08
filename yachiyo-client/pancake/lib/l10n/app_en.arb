@@ -1,0 +1,108 @@
+{
+  "@@locale": "en",
+  "navSpace": "Space",
+  "navChat": "Chat",
+  "navObserve": "Observe",
+  "navConnect": "Connect",
+  "runtimeName": "Runtime",
+  "runtimeAddress": "Runtime Address",
+  "disconnect": "Break",
+  "connectedTo": "Connected to {name}",
+  "@connectedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedToWithVersion": "Connected to {name} @{version}",
+  "@connectedToWithVersion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settings": "Settings",
+  "settingsDescription": "About application performance",
+  "autoReconnect": "Auto reconnect",
+  "autoReconnectDescription": "Reconnect once when App starts.",
+  "backgroundKeepAlive": "Background keep-alive",
+  "backgroundKeepAliveDescription": "Keep the runtime connected in the background. Uses more battery.",
+  "batteryOptimizationSettings": "Battery optimization settings",
+  "batteryOptimizationDescription": "Long screen-off connections require a battery optimization exemption.",
+  "theme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "language": "Language",
+  "followSystemLanguage": "Follow system",
+  "languageEnglish": "English",
+  "languageChinese": "简体中文",
+  "clientIdentity": "Client Identity",
+  "clientName": "Client Name",
+  "clientId": "Client ID/UUID",
+  "clientIdentityDescription": "The same Client ID refers to the same buddy for the runtime.",
+  "disconnectToEdit": "*Disconnect to change.",
+  "save": "Save",
+  "randomId": "Random ID",
+  "chatInputHint": "How about your day...",
+  "chatEmptyDescription": "Some experience, or just say Hello.",
+  "initiativeMessage": "Initiatively came.",
+  "chatYou": "You",
+  "observeEmptyDescription": "Connect the runtime, and query her status.",
+  "heartbeatCaption": "From the former to the future,",
+  "heartbeat": "Heartbeating.",
+  "lastUpdate": "Last Update:",
+  "affectEngine": "Affect Engine",
+  "affectCategory": "Category: {category}",
+  "@affectCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "affectPleasure": "Pleasure",
+  "affectArousal": "Arousal",
+  "affectDominance": "Dominance",
+  "activeMoods": "Active Moods",
+  "energy": "Energy",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyFailed": "Copy failed",
+  "close": "Close",
+  "notificationAnnouncement": "{title}. {description}",
+  "@notificationAnnouncement": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "description": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionFailed": "Connection Failed",
+  "connectionInterrupted": "Connection Interrupted",
+  "invalidClientId": "Invalid Client ID",
+  "invalidClientIdDescription": "Please enter a valid UUID.",
+  "registrationFailed": "Registration Failed",
+  "registrationFailedDescription": "Runtime rejected registration ({code}).",
+  "@registrationFailedDescription": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "runtimeError": "Runtime Error",
+  "notConnected": "Not Connected",
+  "notConnectedDescription": "Connect to a runtime before sending messages.",
+  "identityUpdated": "Identity Updated",
+  "identityUpdatedDescription": "Your client name and ID have been saved.",
+  "saveFailed": "Save Failed"
+}

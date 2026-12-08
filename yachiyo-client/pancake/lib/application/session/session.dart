@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:logger/logger.dart';
 import 'package:pancake/core/identity/identity.dart';
+import 'package:pancake/core/model/client_notice.dart';
 import 'package:pancake/core/model/message.dart';
 import 'package:pancake/core/model/state.dart';
 import 'package:pancake/core/network/connection.dart';
@@ -43,9 +44,9 @@ class SessionMessageReload extends SessionEvent {
 }
 
 class SessionErrorMessage extends SessionEvent {
-  final String title;
-  final String description;
-  SessionErrorMessage(this.title, this.description);
+  final ClientNotice notice;
+  final String detail;
+  SessionErrorMessage(this.notice, [this.detail = '']);
 }
 
 class PancakeSession {
@@ -73,7 +74,7 @@ class PancakeSession {
     });
 
     _connection.errors.listen((error) {
-      _pushSessionEvent(SessionErrorMessage(error.title, error.description));
+      _pushSessionEvent(SessionErrorMessage(error.notice, error.detail));
     });
   }
 
@@ -95,12 +96,7 @@ class PancakeSession {
     }
 
     if (!isUUID(id)) {
-      _pushSessionEvent(
-        SessionErrorMessage(
-          "Invalid Client ID",
-          "Please enter a valid UUID.",
-        ),
-      );
+      _pushSessionEvent(SessionErrorMessage(ClientNotice.invalidClientId));
       return;
     }
 
@@ -187,8 +183,8 @@ class PancakeSession {
           default:
             _pushSessionEvent(
               SessionErrorMessage(
-                "Registration Failed",
-                "Runtime rejected registration (${data.errorType}).",
+                ClientNotice.registrationFailed,
+                data.errorType,
               ),
             );
             _sessionDisconnected();
@@ -258,7 +254,7 @@ class PancakeSession {
       case ErrorMessage():
         _pushSessionEvent(
           SessionErrorMessage(
-            "Runtime Error",
+            ClientNotice.runtimeError,
             "${data.message} (${data.code})",
           ),
         );

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
+import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 class ObservePane extends StatefulWidget {
@@ -13,6 +14,7 @@ class ObservePane extends StatefulWidget {
 class _ObservePaneState extends State<ObservePane> {
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
     final provider = context.watch<PancakeProvider>();
@@ -34,11 +36,8 @@ class _ObservePaneState extends State<ObservePane> {
                 child: Icon(Icons.query_stats),
               ),
             ),
-            Text("Observe", style: texts.titleMedium),
-            Text(
-              "Connect the runtime, and query her status.",
-              style: texts.bodyMedium,
-            ),
+            Text(l10n.navObserve, style: texts.titleMedium),
+            Text(l10n.observeEmptyDescription, style: texts.bodyMedium),
           ],
         ),
       );
@@ -58,11 +57,8 @@ class _ObservePaneState extends State<ObservePane> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "From the former to the future,",
-                      style: texts.bodyMedium,
-                    ),
-                    Text("Heartbeating.", style: texts.titleLarge),
+                    Text(l10n.heartbeatCaption, style: texts.bodyMedium),
+                    Text(l10n.heartbeat, style: texts.titleLarge),
                     SizedBox(height: 4),
                   ],
                 ),
@@ -89,7 +85,7 @@ class _ObservePaneState extends State<ObservePane> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Last Update:", style: texts.titleMedium),
+                        Text(l10n.lastUpdate, style: texts.titleMedium),
                         Text(
                           DateFormat(
                             'yyyy-MM-dd HH:mm:ss',
@@ -122,9 +118,9 @@ class _ObservePaneState extends State<ObservePane> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text("Affect Engine", style: texts.titleMedium),
+                            Text(l10n.affectEngine, style: texts.titleMedium),
                             Text(
-                              "Category: ${affect.octants}",
+                              l10n.affectCategory(affect.octants),
                               style: texts.bodyMedium,
                             ),
                           ],
@@ -137,17 +133,17 @@ class _ObservePaneState extends State<ObservePane> {
                       children: [
                         _AxisCard(
                           icon: Icons.mood,
-                          type: "Pleasure",
+                          type: l10n.affectPleasure,
                           value: affect.pleasure,
                         ),
                         _AxisCard(
                           icon: Icons.trending_up,
-                          type: "Arousal",
+                          type: l10n.affectArousal,
                           value: affect.arousal,
                         ),
                         _AxisCard(
                           icon: Icons.self_improvement,
-                          type: "Dominance",
+                          type: l10n.affectDominance,
                           value: affect.dominance,
                         ),
                       ],
@@ -162,7 +158,7 @@ class _ObservePaneState extends State<ObservePane> {
                             spacing: 8,
                             children: [
                               Icon(Icons.queue_music, size: 24),
-                              Text("Active Moods", style: texts.titleMedium),
+                              Text(l10n.activeMoods, style: texts.titleMedium),
                             ],
                           ),
                           Wrap(
@@ -209,7 +205,7 @@ class _ObservePaneState extends State<ObservePane> {
                       spacing: 8,
                       children: [
                         Icon(Icons.bolt, size: 24),
-                        Text("Energy", style: texts.titleMedium),
+                        Text(l10n.energy, style: texts.titleMedium),
                       ],
                     ),
                     LayoutBuilder(
