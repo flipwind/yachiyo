@@ -88,14 +88,8 @@ jobs:
       uses: subosito/flutter-action@v2
       with: 
         channel: stable
-        flutter-version: '3.47.3'
+        flutter-version: '3.50.2'
         cache: true
-    
-    - name: Setup Java
-      uses: actions/setup-java@v5
-      with:
-        distribution: temurin
-        java-version: '21'
 
     - name: Restore Android Signing Key
       if: matrix.platform == 'android'
