@@ -6,6 +6,7 @@ import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/application/settings/settings.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/core/network/connection.dart';
+import 'package:pancake/features/keep_alive/android_keep_alive_service.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -37,7 +38,8 @@ class _ConnectPaneState extends State<ConnectPane> {
 
   Future<void> _connect() async {
     final provider = context.read<PancakeProvider>();
-    if (_connectInProgress || provider.status == ConnectionStatus.connecting) return;
+    if (_connectInProgress || provider.status == ConnectionStatus.connecting)
+      return;
 
     setState(() => _connectInProgress = true);
 
@@ -68,8 +70,7 @@ class _ConnectPaneState extends State<ConnectPane> {
   @override
   void initState() {
     super.initState();
-    _addressController.text =
-        context.read<PancakeProvider>().data.serverAddr;
+    _addressController.text = context.read<PancakeProvider>().data.serverAddr;
   }
 
   @override
@@ -87,7 +88,8 @@ class _ConnectPaneState extends State<ConnectPane> {
     final provider = context.watch<PancakeProvider>();
     final data = provider.data;
     final registered = data.registered;
-    final isConnecting = _connectInProgress || data.phase == RuntimePhase.connecting;
+    final isConnecting =
+        _connectInProgress || data.phase == RuntimePhase.connecting;
     final canDisconnect =
         registered || provider.status == ConnectionStatus.connected;
     final waitingForConnection = isConnecting && !canDisconnect;
@@ -143,7 +145,9 @@ class _ConnectPaneState extends State<ConnectPane> {
                               FilledButton(
                                 onPressed: waitingForConnection
                                     ? null
-                                    : (canDisconnect ? provider.disconnect : _connect),
+                                    : (canDisconnect
+                                          ? provider.disconnect
+                                          : _connect),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: canDisconnect
                                       ? colors.surfaceContainerHighest
@@ -182,7 +186,9 @@ class _ConnectPaneState extends State<ConnectPane> {
                                               size: 18,
                                             ),
                                             Text(
-                                              canDisconnect ? "Break" : "Connect",
+                                              canDisconnect
+                                                  ? "Break"
+                                                  : "Connect",
                                             ),
                                           ],
                                         ),
@@ -264,10 +270,49 @@ class _ConnectPaneState extends State<ConnectPane> {
                         title: const Text("Auto reconnect"),
                         subtitle: const Text("Reconnect once when App starts."),
                         value: settings.enableReconnectOnStart,
-                        onChanged:
-                            settingsController.setEnableReconnectOnStart,
+                        onChanged: settingsController.setEnableReconnectOnStart,
                       ),
                     ),
+                    if (AndroidKeepAliveService.isSupported)
+                      Material(
+                        color: colors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(4),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            SwitchListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              secondary: const Icon(Icons.link),
+                              title: const Text("Background keep-alive"),
+                              subtitle: const Text(
+                                "Keep the runtime connected in the background. Uses more battery.",
+                              ),
+                              value: settings.enableBackgroundKeepAlive,
+                              onChanged: settingsController
+                                  .setEnableBackgroundKeepAlive,
+                            ),
+                            if (settings.enableBackgroundKeepAlive)
+                              const ListTile(
+                                contentPadding: EdgeInsets.only(
+                                  left: 16,
+                                  right: 16,
+                                  top: 8,
+                                  bottom: 8,
+                                ),
+                                leading: Icon(Icons.battery_saver_outlined),
+                                title: Text("Battery optimization settings"),
+                                subtitle: Text(
+                                  "Long screen-off connections require a battery optimization exemption.",
+                                ),
+                                onTap:
+                                    AndroidKeepAliveService.openBatterySettings,
+                              ),
+                          ],
+                        ),
+                      ),
                     Material(
                       color: colors.surfaceContainer,
                       borderRadius: const BorderRadius.vertical(
@@ -477,20 +522,12 @@ class _ClientIdentityHeader extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    colors.primaryContainer,
-                    colors.secondaryContainer,
-                  ],
+                  colors: [colors.primaryContainer, colors.secondaryContainer],
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                20,
-                _avatarRadius + 10,
-                12,
-                8,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, _avatarRadius + 10, 12, 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract final class _Types {
   static final String thememode = "settings.thememode";
   static final String reconnectOnStart = "settings.reconnectOnStart";
+  static final String backgroundKeepAlive = "settings.backgroundKeepAlive";
 }
 
 class SettingsStorage {
@@ -13,11 +14,13 @@ class SettingsStorage {
   Future<PancakeSettings> load() async {
     final theme = await _pref.getInt(_Types.thememode);
     final reconnect = await _pref.getBool(_Types.reconnectOnStart);
+    final keepAlive = await _pref.getBool(_Types.backgroundKeepAlive);
 
     final themeMode = ThemeModeType.values[theme ?? 2];
     return PancakeSettings(
       themeMode: themeMode,
       enableReconnectOnStart: reconnect ?? false,
+      enableBackgroundKeepAlive: keepAlive ?? false,
     );
   }
 
@@ -26,6 +29,10 @@ class SettingsStorage {
     await _pref.setBool(
       _Types.reconnectOnStart,
       settings.enableReconnectOnStart,
+    );
+    await _pref.setBool(
+      _Types.backgroundKeepAlive,
+      settings.enableBackgroundKeepAlive,
     );
   }
 }
@@ -72,6 +79,12 @@ class SettingsController extends ChangeNotifier {
   Future<void> setEnableReconnectOnStart(bool choice) async {
     return _pendingProcess(
       (current) => current.copyWith(enableReconnectOnStart: choice),
+    );
+  }
+
+  Future<void> setEnableBackgroundKeepAlive(bool enabled) {
+    return _pendingProcess(
+      (current) => current.copyWith(enableBackgroundKeepAlive: enabled),
     );
   }
 }
