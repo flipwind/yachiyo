@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/core/model/message.dart';
 import 'package:provider/provider.dart';

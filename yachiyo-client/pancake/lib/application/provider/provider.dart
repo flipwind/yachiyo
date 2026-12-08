@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:pancake/application/session/session.dart';
 import 'package:pancake/core/identity/identity.dart';
 import 'package:pancake/core/model/message.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/settings/settings.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/features/scaffold/pancake_scaffold.dart';
@@ -38,6 +38,11 @@ class PancakeApp extends StatelessWidget {
           theme: createTheme(Brightness.light),
           darkTheme: createTheme(Brightness.dark),
           themeMode: themeMode,
+          // toastification 3.x reads the SDK Material theme in its overlay.
+          builder: (context, child) {
+            // ignore: deprecated_member_use
+            return MaterialUiCompatibilityBridge(child: child!);
+          },
           home: PancakeScaffold(),
         );
       },

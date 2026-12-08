@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/features/chat/chat_pane.dart';
