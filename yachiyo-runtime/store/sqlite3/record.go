@@ -207,6 +207,9 @@ type userMessageRecord struct {
 	Author   string        `json:"author"`
 	Platform string        `json:"platform"`
 	Address  addressRecord `json:"address"`
+
+	IsGroup              bool `json:"is_group,omitempty"`
+	IsGroupDirectRelated bool `json:"is_group_direct_related,omitempty"`
 }
 
 func toUserMessageRecord(m event.UserMessage) userMessageRecord {
@@ -216,6 +219,9 @@ func toUserMessageRecord(m event.UserMessage) userMessageRecord {
 		Author:     m.Author,
 		Platform:   m.Platform,
 		Address:    toAddressRecord(m.Address),
+
+		IsGroup:              m.IsGroup,
+		IsGroupDirectRelated: m.IsGroupDirectRelated,
 	}
 }
 
@@ -226,6 +232,9 @@ func (r userMessageRecord) event() event.UserMessage {
 		Author:   r.Author,
 		Platform: r.Platform,
 		Address:  r.Address.address(),
+
+		IsGroup:              r.IsGroup,
+		IsGroupDirectRelated: r.IsGroupDirectRelated,
 	}
 }
 

@@ -173,6 +173,9 @@ func (s *Service) handleInteraction(c *Client, message model.Envelope) {
 			Timestamp: time.Now(),
 
 			Address: s.clientAddressWithPath(c, path),
+
+			IsGroup:              data.IsGroup,
+			IsGroupDirectRelated: data.IsGroupDirectRelated,
 		})
 	case "get_relative_message_history":
 		if s.checkClient(c) == false {

@@ -100,12 +100,21 @@ type MessageScene struct {
 
 // ExtractMsgIdx returns the msg_idx value from message_scene.ext (used as message_reference.message_id).
 func ExtractMsgIdx(scene *MessageScene) string {
+	return scene.extValue("msg_idx=")
+}
+
+// ExtractRefMsgIdx returns the index of the message being quoted.
+func ExtractRefMsgIdx(scene *MessageScene) string {
+	return scene.extValue("ref_msg_idx=")
+}
+
+func (scene *MessageScene) extValue(prefix string) string {
 	if scene == nil {
 		return ""
 	}
 	for _, entry := range scene.Ext {
-		if strings.HasPrefix(entry, "msg_idx=") {
-			if idx := strings.TrimSpace(strings.TrimPrefix(entry, "msg_idx=")); idx != "" {
+		if value, ok := strings.CutPrefix(entry, prefix); ok {
+			if idx := strings.TrimSpace(value); idx != "" {
 				return idx
 			}
 		}

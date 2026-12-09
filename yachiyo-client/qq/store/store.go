@@ -958,6 +958,19 @@ func (s *Store) FindMessage(groupOpenID, messageID string) (CachedMessage, bool)
 	return m, err == nil
 }
 
+func (s *Store) IsBotMessageRef(groupOpenID, refIdx string) bool {
+	if refIdx == "" {
+		return false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var found bool
+	err := s.db.QueryRow(`SELECT EXISTS (
+		SELECT 1 FROM messages WHERE scope_type = 'group' AND scope_id = ? AND ref_idx = ? AND is_self = 1
+	)`, groupOpenID, refIdx).Scan(&found)
+	return err == nil && found
+}
+
 func (s *Store) LatestRecallableBotMessage(groupOpenID string) (CachedMessage, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

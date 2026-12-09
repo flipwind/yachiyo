@@ -16,6 +16,8 @@ data {
     time: int64
     author?: string
     path?: string
+    is_group?: bool
+    is_group_direct_related?: bool
 }
 ```
 
@@ -23,6 +25,8 @@ data {
 `time` 为 unix 时间戳。
 `author`（可选）为发言人昵称或标识；省略或为空时默认为 `"user"`。
 `path`（可选）为自定义子路径，用于在同一 client 连接下区分不同会话（如 `group/1126376305`、`private/123456`）。例如，若该字段省略或为空时，完整地址为 `wsjson://<client_id>`；填写后完整地址为 `wsjson://<client_id>/<path>`。
+`is_group`（可选）标识消息是否来自群聊。
+`is_group_direct_related`（可选）标识群聊消息是否直接与 runtime 相关，例如直接 @ 了 runtime，或者回复了 runtime 发的消息。
 
 > [!NOTE]
 > `path` 规范：

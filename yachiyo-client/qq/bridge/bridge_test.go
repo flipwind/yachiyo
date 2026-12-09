@@ -82,6 +82,46 @@ func TestInboundMentionReplacementAndDedup(t *testing.T) {
 	if got.Author != "小红 [openid:SENDER_1]" || got.Path != "group/GRP1" || got.Message != wantContent {
 		t.Fatalf("unexpected forwarded message: %+v", got)
 	}
+	if !got.IsGroup || !got.IsGroupDirectRelated {
+		t.Fatalf("expected a directly related group message, got %+v", got)
+	}
+}
+
+func TestGroupReplyMarkers(t *testing.T) {
+	st := store.New(store.Options{})
+	t.Cleanup(func() { _ = st.Close() })
+	st.RecordBotMessageWithRef("G1", "BOT_MSG", "REF_BOT==", "bot message", 1)
+	st.RecordBotMessageWithRef("G2", "OTHER_BOT_MSG", "REF_OTHER_GROUP", "bot message", 1)
+	sender := &captureSender{}
+	br := NewWithOptions(nil, st, sender, Options{GroupReplyMode: "all"})
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		id         string
+		ext        []string
+		wantDirect bool
+	}{
+		{"plain", []string{"msg_idx=REF_USER"}, false},
+		{"reply_to_bot", []string{"ref_msg_idx=REF_BOT=="}, true},
+		{"reply_to_user", []string{"ref_msg_idx=REF_USER"}, false},
+		{"reply_in_other_group", []string{"ref_msg_idx=REF_OTHER_GROUP"}, false},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			before := len(sender.msgs)
+			br.HandleGroupMessage(ctx, qq.GroupMessageEvent{
+				ID: tc.id, GroupOpenID: "G1", Content: "hello",
+				Author:       qq.GroupAuthor{MemberOpenID: "U1"},
+				MessageScene: &qq.MessageScene{Ext: tc.ext},
+			}, false)
+			if len(sender.msgs) != before+1 {
+				t.Fatal("expected one forwarded message")
+			}
+			got := sender.msgs[before]
+			if !got.IsGroup || got.IsGroupDirectRelated != tc.wantDirect {
+				t.Fatalf("unexpected group markers: %+v", got)
+			}
+		})
+	}
 }
 
 func TestOutboundMarkdownFallbackPreservesAtTag(t *testing.T) {
@@ -131,6 +171,9 @@ func TestC2CInboundAndOutboundWithPancakePacing(t *testing.T) {
 	})
 	if len(sender.msgs) != 1 || sender.msgs[0].Path != "private/USER_OPEN_1" || sender.msgs[0].Author != "小蓝 [openid:USER_OPEN_1]" {
 		t.Fatalf("unexpected C2C inbound: %+v", sender.msgs)
+	}
+	if got := sender.msgs[0]; got.IsGroup || got.IsGroupDirectRelated {
+		t.Fatalf("unexpected group markers on C2C message: %+v", got)
 	}
 
 	br.HandleRuntimeMessage(context.Background(), yws.RuntimeMessage{

@@ -64,6 +64,9 @@ func (c *Core) startUser(j userJob) {
 		Author:   j.msg.Author,
 		Platform: j.msg.Platform,
 		Address:  j.msg.Address,
+
+		IsGroup:              j.msg.IsGroup,
+		IsGroupDirectRelated: j.msg.IsGroupDirectRelated,
 	}
 
 	if err := c.record(userMessage); err != nil {

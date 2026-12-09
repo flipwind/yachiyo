@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 	"yachiyo/yachiyo-runtime/core"
+	"yachiyo/yachiyo-runtime/event"
 	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-runtime/store/sqlite3"
@@ -70,7 +71,7 @@ func (h *fakeHub) UseTool(ctx context.Context, addr address.Address, reqID, tool
 	return "", nil
 }
 
-func fakeNewCore(t *testing.T) (*core.Core, chan action.Action) {
+func fakeNewCore(t *testing.T) (*core.Core, chan action.Action, *sqlite3.Storage) {
 	t.Helper()
 
 	fatal := func(err error) {
@@ -106,11 +107,11 @@ func fakeNewCore(t *testing.T) (*core.Core, chan action.Action) {
 	})
 	fatal(err)
 
-	return c, outbox
+	return c, outbox, st
 }
 
 func TestUserMessageReply(t *testing.T) {
-	c, outbox := fakeNewCore(t)
+	c, outbox, st := fakeNewCore(t)
 	timer := time.NewTimer(time.Second * 3)
 
 	done := make(chan struct{})
@@ -124,6 +125,9 @@ func TestUserMessageReply(t *testing.T) {
 		Content:   "content",
 		Timestamp: time.Now(),
 		Address:   address.New("test://test"),
+
+		IsGroup:              true,
+		IsGroupDirectRelated: true,
 	})
 
 	select {
@@ -137,5 +141,17 @@ func TestUserMessageReply(t *testing.T) {
 		}
 	case <-timer.C:
 		t.Fatal("timeout")
+	}
+
+	restored, err := st.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(restored.Events) == 0 {
+		t.Fatal("missing user message in storage")
+	}
+	message, ok := restored.Events[0].(event.UserMessage)
+	if !ok || !message.IsGroup || !message.IsGroupDirectRelated {
+		t.Fatalf("expected stored group markers, got %+v", restored.Events[0])
 	}
 }

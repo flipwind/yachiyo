@@ -27,6 +27,9 @@ type UserMessage struct {
 	Author   string
 	Platform string
 	Address  address.Address
+
+	IsGroup              bool //exhaustruct:optional
+	IsGroupDirectRelated bool //exhaustruct:optional
 }
 
 func (UserMessage) event() {}

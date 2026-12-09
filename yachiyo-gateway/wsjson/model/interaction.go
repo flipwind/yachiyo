@@ -3,10 +3,12 @@ package model
 func (_ *ClientMessage) DataPack() {}
 
 type ClientMessage struct {
-	Message string `json:"message"`
-	Time    int64  `json:"time"`
-	Author  string `json:"author,omitempty"` //exhaustruct:optional
-	Path    string `json:"path,omitempty"`   //exhaustruct:optional
+	Message              string `json:"message"`
+	Time                 int64  `json:"time"`
+	Author               string `json:"author,omitempty"`                  //exhaustruct:optional
+	Path                 string `json:"path,omitempty"`                    //exhaustruct:optional
+	IsGroup              bool   `json:"is_group,omitempty"`                //exhaustruct:optional
+	IsGroupDirectRelated bool   `json:"is_group_direct_related,omitempty"` //exhaustruct:optional
 }
 
 func (_ *RuntimeMessage) DataPack() {}

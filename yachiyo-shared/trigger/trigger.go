@@ -15,6 +15,9 @@ type UserMessage struct {
 	Content   string
 	Timestamp time.Time
 	Address   address.Address
+
+	IsGroup              bool //exhaustruct:optional
+	IsGroupDirectRelated bool //exhaustruct:optional
 }
 
 func (*UserMessage) trigger() {}

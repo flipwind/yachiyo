@@ -332,7 +332,8 @@ func (b *Bridge) handleGroupMessageLocked(ev qq.GroupMessageEvent, isAtEvent boo
 	if strings.TrimSpace(content) == "" || ev.Author.Bot || isSelf {
 		return
 	}
-	if b.groupReplyMode == "at_only" && !b.isMentioningBot(ev, isAtEvent) {
+	mentionsBot := b.isMentioningBot(ev, isAtEvent)
+	if b.groupReplyMode == "at_only" && !mentionsBot {
 		bridgeLog.Debug("Cached non-@ group message [%s] msg_id=%s (at_only)", shortPath("group/"+groupOpenID), ev.ID)
 		return
 	}
@@ -340,7 +341,11 @@ func (b *Bridge) handleGroupMessageLocked(ev qq.GroupMessageEvent, isAtEvent boo
 		bridgeLog.Debug("Deduplicated group trigger %s", ev.ID)
 		return
 	}
-	b.deliverInbound("group/"+groupOpenID, username, ev.ID, author, content, refIdx, ts)
+	b.deliverInbound(yws.ClientMessage{
+		Message: content, Time: ts, Author: author, Path: "group/" + groupOpenID,
+		IsGroup:              true,
+		IsGroupDirectRelated: mentionsBot || b.store.IsBotMessageRef(groupOpenID, qq.ExtractRefMsgIdx(ev.MessageScene)),
+	}, username, ev.ID, refIdx)
 }
 
 func (b *Bridge) handleC2CMessageLocked(ev qq.C2CMessageEvent) {
@@ -360,25 +365,25 @@ func (b *Bridge) handleC2CMessageLocked(ev qq.C2CMessageEvent) {
 	if content == "" || b.store.MarkTriggered(ev.ID) {
 		return
 	}
-	b.deliverInbound("private/"+userOpenID, username, ev.ID, author, content, refIdx, ts)
+	b.deliverInbound(yws.ClientMessage{
+		Message: content, Time: ts, Author: author, Path: "private/" + userOpenID,
+	}, username, ev.ID, refIdx)
 }
 
-func (b *Bridge) deliverInbound(path, username, msgID, author, content, refIdx string, ts int64) {
-	if delivered, err := b.forwardClientMessage(yws.ClientMessage{
-		Message: content, Time: ts, Author: author, Path: path,
-	}); !delivered {
-		bridgeLog.Warn("Forward QQ message failed (path=%s, msg_id=%s), buffered: %v", shortPath(path), msgID, err)
+func (b *Bridge) deliverInbound(msg yws.ClientMessage, username, msgID, refIdx string) {
+	if delivered, err := b.forwardClientMessage(msg); !delivered {
+		bridgeLog.Warn("Forward QQ message failed (path=%s, msg_id=%s), buffered: %v", shortPath(msg.Path), msgID, err)
 		return
 	}
 	name := firstNonEmpty(username, "user")
 	if b.logContent {
 		bridgeLog.Info("QQ -> Yachiyo [%s] author=%s msg_id=%s len=%d preview=%q",
-			shortPath(path), name, shortID(msgID), utf8.RuneCountInString(content), sanitizePreview(content, logPreviewMaxRunes))
+			shortPath(msg.Path), name, shortID(msgID), utf8.RuneCountInString(msg.Message), sanitizePreview(msg.Message, logPreviewMaxRunes))
 	} else {
 		bridgeLog.Info("QQ -> Yachiyo [%s] author=%s msg_id=%s len=%d",
-			shortPath(path), name, shortID(msgID), utf8.RuneCountInString(content))
+			shortPath(msg.Path), name, shortID(msgID), utf8.RuneCountInString(msg.Message))
 	}
-	bridgeLog.Debug("QQ -> Yachiyo full path=%s author=%q msg_id=%s ref_idx=%s", path, author, msgID, refIdx)
+	bridgeLog.Debug("QQ -> Yachiyo full path=%s author=%q msg_id=%s ref_idx=%s", msg.Path, msg.Author, msgID, refIdx)
 }
 
 func (b *Bridge) isMentioningBot(ev qq.GroupMessageEvent, isAtEvent bool) bool {

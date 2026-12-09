@@ -30,10 +30,12 @@ type HeartBeatRespond struct{}
 type Offline struct{}
 
 type ClientMessage struct {
-	Message string `json:"message"`
-	Time    int64  `json:"time"`
-	Author  string `json:"author,omitempty"`
-	Path    string `json:"path,omitempty"`
+	Message              string `json:"message"`
+	Time                 int64  `json:"time"`
+	Author               string `json:"author,omitempty"`
+	Path                 string `json:"path,omitempty"`
+	IsGroup              bool   `json:"is_group,omitempty"`                //exhaustruct:optional
+	IsGroupDirectRelated bool   `json:"is_group_direct_related,omitempty"` //exhaustruct:optional
 }
 
 type RuntimeMessage struct {
