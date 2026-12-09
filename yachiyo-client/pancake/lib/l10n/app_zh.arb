@@ -7,6 +7,7 @@
   "runtimeName": "Runtime",
   "runtimeAddress": "Runtime 地址",
   "disconnect": "断开",
+  "reconnecting": "正在重新连接到 Runtime……",
   "connectedTo": "已连接到 {name}",
   "connectedToWithVersion": "已连接到 {name} @{version}",
   "settings": "设置",

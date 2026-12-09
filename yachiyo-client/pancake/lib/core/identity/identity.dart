@@ -29,8 +29,8 @@ class Identity {
   }
 
   Future<void> changeID(String id) async {
-    clientID = id;
     await _pref.setString("client_id", id);
+    clientID = id;
   }
 
   Future<void> changeName(String name) async {

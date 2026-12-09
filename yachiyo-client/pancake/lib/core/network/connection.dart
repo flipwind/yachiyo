@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:logger/logger.dart';
 import 'package:pancake/core/model/client_notice.dart';
+import 'package:web_socket_channel/status.dart' as ws_status;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 enum ConnectionStatus { disconnected, connecting, connected }
@@ -16,20 +17,22 @@ class PancakeConnection {
   final logger = Logger();
 
   WebSocketChannel? _channel;
+  bool _closedNormally = false;
+  bool get closedNormally => _closedNormally;
 
+  // Deliver events while they still refer to the current channel.
   final StreamController<String> _messageController =
-      StreamController<String>.broadcast();
+      StreamController<String>.broadcast(sync: true);
   Stream<String> get rawMessages => _messageController.stream;
 
   final StreamController<ConnectionStatus> _statusController =
-      StreamController<ConnectionStatus>.broadcast();
+      StreamController<ConnectionStatus>.broadcast(sync: true);
   Stream<ConnectionStatus> get status => _statusController.stream;
 
   ConnectionStatus _status = ConnectionStatus.disconnected;
-  ConnectionStatus get currentStatus => _status;
 
   final StreamController<ConnectionError> _errorMessage =
-      StreamController<ConnectionError>.broadcast();
+      StreamController<ConnectionError>.broadcast(sync: true);
   Stream<ConnectionError> get errors => _errorMessage.stream;
 
   void _setStatus(ConnectionStatus status) {
@@ -38,7 +41,7 @@ class PancakeConnection {
   }
 
   void sendRaw(String data) {
-    _channel?.sink.add(data);
+    if (_status == ConnectionStatus.connected) _channel?.sink.add(data);
   }
 
   void _pushError(ClientNotice notice, String detail) {
@@ -46,55 +49,55 @@ class PancakeConnection {
   }
 
   Future<void> disconnect() async {
-    await _channel?.sink.close();
-    if (_channel != null) _setStatus(ConnectionStatus.disconnected);
+    final channel = _channel;
     _channel = null;
-  }
-
-  Future<void> connect(String address) async {
-    await disconnect();
-    _setStatus(ConnectionStatus.connecting);
-
-    try {
-      final channel = WebSocketChannel.connect(Uri.parse(address));
-
-      try {
-        await channel.ready;
-        _channel = channel;
-        _setStatus(ConnectionStatus.connected);
-
-        logger.i("Client Connected.");
-
-        channel.stream.listen(
-          (message) {
-            if (_channel != channel) return;
-            _messageController.add(message);
-          },
-
-          onDone: () {
-            if (_channel != channel) return;
-            _channel = null;
-            _setStatus(ConnectionStatus.disconnected);
-          },
-
-          onError: (err) {
-            if (_channel != channel) return;
-            logger.e("Connection error: ${err.toString()}");
-            _pushError(ClientNotice.connectionInterrupted, err.toString());
-            _channel = null;
-            _setStatus(ConnectionStatus.disconnected);
-          },
-        );
-      } catch (e) {
-        logger.e("Client connection failed: ${e.toString()}");
-        _pushError(ClientNotice.connectionFailed, e.toString());
-        _setStatus(ConnectionStatus.disconnected);
-      }
-    } catch (e) {
-      logger.e("Client connection failed: ${e.toString()}");
-      _pushError(ClientNotice.connectionFailed, e.toString());
+    if (_status != ConnectionStatus.disconnected) {
       _setStatus(ConnectionStatus.disconnected);
     }
+    await channel?.sink.close();
+  }
+
+  Future<void> connect(Uri address) async {
+    _closedNormally = false;
+    _setStatus(ConnectionStatus.connecting);
+
+    WebSocketChannel? channel;
+    try {
+      channel = WebSocketChannel.connect(address);
+      _channel = channel;
+      await channel.ready.timeout(const Duration(seconds: 10));
+    } catch (e) {
+      if (_channel != channel) return;
+      logger.e("Client connection failed: ${e.toString()}");
+      _pushError(ClientNotice.connectionFailed, e.toString());
+      unawaited(disconnect());
+      return;
+    }
+
+    // A disconnect or replacement can occur while the handshake is pending.
+    final connectedChannel = channel;
+    if (_channel != connectedChannel) return;
+    _setStatus(ConnectionStatus.connected);
+    logger.i("Client Connected.");
+
+    connectedChannel.stream.listen(
+      (message) {
+        if (_channel != connectedChannel) return;
+        _messageController.add(message);
+      },
+      onDone: () {
+        if (_channel != connectedChannel) return;
+        _closedNormally = connectedChannel.closeCode == ws_status.normalClosure;
+        _channel = null;
+        _setStatus(ConnectionStatus.disconnected);
+      },
+      onError: (err) {
+        if (_channel != connectedChannel) return;
+        logger.e("Connection error: $err");
+        _pushError(ClientNotice.connectionInterrupted, err.toString());
+        unawaited(disconnect());
+      },
+    );
   }
 
   Future<void> dispose() async {

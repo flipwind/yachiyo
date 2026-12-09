@@ -48,10 +48,13 @@ class PancakeProvider extends ChangeNotifier {
         case SessionDisconnected():
           _status = ConnectionStatus.disconnected;
           _data.clear();
+          if (event.willReconnect) data.phase = RuntimePhase.reconnecting;
 
         case SessionConnecting():
           _status = ConnectionStatus.connecting;
-          data.phase = RuntimePhase.connecting;
+          if (data.phase != RuntimePhase.reconnecting) {
+            data.phase = RuntimePhase.connecting;
+          }
 
         case SessionRegistered():
           _data.runtimeName = event.runtimeName;
@@ -144,11 +147,8 @@ class PancakeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> connect() async {
-    data.phase = RuntimePhase.connecting;
-    final address = data.serverAddr;
-    await _session.start(address);
-  }
+  Future<void> connect({bool autoReconnect = false}) =>
+      _session.start(data.serverAddr, autoReconnect: autoReconnect);
 
   Future<void> changeClientID(String clientID) async {
     await _session.changeClientID(clientID);
@@ -169,7 +169,7 @@ class PancakeProvider extends ChangeNotifier {
   }
 }
 
-enum RuntimePhase { offline, connecting, online }
+enum RuntimePhase { offline, connecting, reconnecting, online }
 
 class ProviderData {
   final SharedPreferencesAsync _pref = SharedPreferencesAsync();

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
-import 'package:pancake/core/network/connection.dart';
 
 class AndroidKeepAliveService with WidgetsBindingObserver {
   AndroidKeepAliveService.attach(this._provider, this._settings) {
@@ -27,8 +26,8 @@ class AndroidKeepAliveService with WidgetsBindingObserver {
   void _sync() {
     final requested =
         _settings.settings.enableBackgroundKeepAlive &&
-        _provider.status == ConnectionStatus.connected &&
-        _provider.data.registered;
+        (_provider.data.registered ||
+            (_requested && _provider.data.phase == RuntimePhase.reconnecting));
     if (_requested == requested) return;
     _requested = requested;
     if (requested) {

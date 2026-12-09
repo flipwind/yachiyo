@@ -7,6 +7,7 @@ import 'package:pancake/application/settings/settings.dart';
 import 'package:pancake/application/settings/settings_controller.dart';
 import 'package:pancake/core/model/client_notice.dart';
 import 'package:pancake/core/network/connection.dart';
+import 'package:pancake/features/connect/reconnecting_icon.dart';
 import 'package:pancake/features/keep_alive/android_keep_alive_service.dart';
 import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -48,14 +49,15 @@ class _ConnectPaneState extends State<ConnectPane> {
 
   Future<void> _connect() async {
     final provider = context.read<PancakeProvider>();
-    if (_connectInProgress || provider.status == ConnectionStatus.connecting)
+    if (_connectInProgress || provider.data.phase != RuntimePhase.offline) {
       return;
+    }
 
     setState(() => _connectInProgress = true);
 
     try {
       await provider.changeServerAddr(_addressController.text);
-      await provider.connect();
+      await provider.connect(autoReconnect: true);
     } catch (e) {
       provider.pushNotification(
         notice: ClientNotice.connectionFailed,
@@ -99,10 +101,11 @@ class _ConnectPaneState extends State<ConnectPane> {
     final provider = context.watch<PancakeProvider>();
     final data = provider.data;
     final registered = data.registered;
+    final isReconnecting = data.phase == RuntimePhase.reconnecting;
     final isConnecting =
         _connectInProgress || data.phase == RuntimePhase.connecting;
     final canDisconnect =
-        registered || provider.status == ConnectionStatus.connected;
+        isReconnecting || provider.status == ConnectionStatus.connected;
     final waitingForConnection = isConnecting && !canDisconnect;
     _updateSpinner(waitingForConnection);
     final settingsController = context.watch<SettingsController>();
@@ -210,7 +213,7 @@ class _ConnectPaneState extends State<ConnectPane> {
                             ],
                           ),
                         ),
-                        if (registered) ...[
+                        if (registered || isReconnecting) ...[
                           Divider(
                             height: 1,
                             thickness: 0.5,
@@ -223,15 +226,19 @@ class _ConnectPaneState extends State<ConnectPane> {
                               children: [
                                 SizedBox(
                                   width: 24,
-                                  child: Icon(
-                                    Icons.check,
-                                    size: 18,
-                                    color: colors.primary,
-                                  ),
+                                  child: isReconnecting
+                                      ? const ReconnectingIcon()
+                                      : Icon(
+                                          Icons.check,
+                                          size: 18,
+                                          color: colors.primary,
+                                        ),
                                 ),
                                 Expanded(
                                   child: Text(
-                                    connectedLabel,
+                                    isReconnecting
+                                        ? l10n.reconnecting
+                                        : connectedLabel,
                                     style: texts.bodyMedium?.copyWith(
                                       color: colors.onSurfaceVariant,
                                     ),

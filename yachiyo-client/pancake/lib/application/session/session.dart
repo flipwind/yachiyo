@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:logger/logger.dart';
 import 'package:pancake/core/identity/identity.dart';
@@ -16,7 +17,10 @@ import 'package:uuid/uuid.dart';
 
 sealed class SessionEvent {}
 
-class SessionDisconnected extends SessionEvent {}
+class SessionDisconnected extends SessionEvent {
+  final bool willReconnect;
+  SessionDisconnected({required this.willReconnect});
+}
 
 class SessionConnecting extends SessionEvent {}
 
@@ -50,6 +54,9 @@ class SessionErrorMessage extends SessionEvent {
 }
 
 class PancakeSession {
+  static const _initialRetrySeconds = 1;
+  static const _maxRetrySeconds = 30;
+
   final PancakeConnection _connection = PancakeConnection();
   final Identity identity;
 
@@ -58,6 +65,12 @@ class PancakeSession {
 
   Timer? _heartbeatTimer;
   Timer? _stateTimer;
+  Timer? _registrationTimeout;
+  Timer? _retryTimer;
+  Uri? _reconnectAddress;
+  int _nextRetryDelaySeconds = _initialRetrySeconds;
+  int _connectionGeneration = 0;
+  Future<void>? _clientIdRecovery;
 
   PancakeSession({required this.identity}) {
     _connection.rawMessages.listen(_handleMessage);
@@ -66,6 +79,14 @@ class PancakeSession {
       switch (status) {
         case ConnectionStatus.connected:
           _pushSessionEvent(SessionConnected());
+          _registrationTimeout = Timer(const Duration(seconds: 10), () {
+            _reportConnectionError(
+              ClientNotice.registrationFailed,
+              'Registration timed out.',
+            );
+            unawaited(_connection.disconnect());
+          });
+          unawaited(_register());
         case ConnectionStatus.connecting:
           _pushSessionEvent(SessionConnecting());
         case ConnectionStatus.disconnected:
@@ -74,8 +95,15 @@ class PancakeSession {
     });
 
     _connection.errors.listen((error) {
-      _pushSessionEvent(SessionErrorMessage(error.notice, error.detail));
+      _reportConnectionError(error.notice, error.detail);
     });
+  }
+
+  void _reportConnectionError(ClientNotice notice, String detail) {
+    // Automatic retries stay silent until registration succeeds.
+    if (_nextRetryDelaySeconds == _initialRetrySeconds) {
+      _pushSessionEvent(SessionErrorMessage(notice, detail));
+    }
   }
 
   static Future<PancakeSession> create() async {
@@ -84,8 +112,15 @@ class PancakeSession {
     return PancakeSession(identity: identity);
   }
 
-  Future<void> disconnect() async {
-    await _connection.disconnect();
+  Future<void> disconnect() {
+    _reconnectAddress = null;
+    _nextRetryDelaySeconds = _initialRetrySeconds;
+    if (_retryTimer != null) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      _pushSessionEvent(SessionDisconnected(willReconnect: false));
+    }
+    return _connection.disconnect();
   }
 
   Future<void> changeClientID(String id) async {
@@ -112,17 +147,55 @@ class PancakeSession {
   }
 
   void _sessionDisconnected() {
-    _pushSessionEvent(SessionDisconnected());
+    // Gateway normally closes a registered socket when the same ID takes over.
+    if (_connection.closedNormally && _registrationTimeout == null) {
+      _reconnectAddress = null;
+    }
+    _registrationTimeout?.cancel();
+    _registrationTimeout = null;
+    _connectionGeneration++;
     _stopHeartbeat();
     _stopChangeState();
+
+    final address = _reconnectAddress;
+    _pushSessionEvent(SessionDisconnected(willReconnect: address != null));
+    if (address == null) return;
+
+    _retryTimer = Timer(Duration(seconds: _nextRetryDelaySeconds), () {
+      _retryTimer = null;
+      unawaited(_connection.connect(address));
+    });
+    _nextRetryDelaySeconds = min(_nextRetryDelaySeconds * 2, _maxRetrySeconds);
   }
 
-  Future<void> start(String address) async {
-    await _connection.connect(address);
-    _register();
+  Future<void> start(String address, {bool autoReconnect = false}) async {
+    unawaited(disconnect());
+    final uri = Uri.tryParse(address);
+    if (uri == null ||
+        !(uri.isScheme('ws') || uri.isScheme('wss')) ||
+        uri.host.isEmpty ||
+        uri.hasFragment ||
+        uri.port > 65535) {
+      _pushSessionEvent(
+        SessionErrorMessage(
+          ClientNotice.connectionFailed,
+          'Invalid WebSocket address.',
+        ),
+      );
+      return;
+    }
+    _reconnectAddress = autoReconnect ? uri : null;
+    await _connection.connect(uri);
   }
 
-  void _register() {
+  Future<void> _register() async {
+    // The socket may reopen while the replacement client ID is being saved.
+    final clientIdRecovery = _clientIdRecovery;
+    if (clientIdRecovery != null) {
+      final connectionGeneration = _connectionGeneration;
+      await clientIdRecovery;
+      if (connectionGeneration != _connectionGeneration) return;
+    }
     _sendEnvelope(
       Envelope(
         category: "connection",
@@ -134,6 +207,28 @@ class PancakeSession {
         ),
       ),
     );
+  }
+
+  Future<void> _recoverFromClientIdConflict() async {
+    final connectionGeneration = _connectionGeneration;
+    Object? saveError;
+    try {
+      await randomClientID();
+    } catch (error) {
+      saveError = error;
+    } finally {
+      _clientIdRecovery = null;
+    }
+
+    if (connectionGeneration != _connectionGeneration) return;
+    if (saveError == null) {
+      unawaited(_connection.disconnect());
+    } else {
+      _pushSessionEvent(
+        SessionErrorMessage(ClientNotice.saveFailed, '$saveError'),
+      );
+      unawaited(disconnect());
+    }
   }
 
   void _pushSessionEvent(SessionEvent event) {
@@ -164,6 +259,9 @@ class PancakeSession {
   void _processConnection(DataPack data) {
     switch (data) {
       case RegisterSuccess():
+        _registrationTimeout?.cancel();
+        _registrationTimeout = null;
+        _nextRetryDelaySeconds = _initialRetrySeconds;
         _pushSessionEvent(
           SessionRegistered(data.runtimeName, data.runtimeVersion),
         );
@@ -176,19 +274,13 @@ class PancakeSession {
             data: UpdateTools(capability: <String>["message.text"], tools: []),
           ),
         );
-      case RegisterError():
-        switch (data.errorType) {
-          case "client_conflict":
-            randomClientID();
-          default:
-            _pushSessionEvent(
-              SessionErrorMessage(
-                ClientNotice.registrationFailed,
-                data.errorType,
-              ),
-            );
-            _sessionDisconnected();
-        }
+      case RegisterError(errorType: 'client_conflict'):
+        _clientIdRecovery ??= _recoverFromClientIdConflict();
+      case RegisterError(:final errorType):
+        _pushSessionEvent(
+          SessionErrorMessage(ClientNotice.registrationFailed, errorType),
+        );
+        unawaited(disconnect());
     }
   }
 
@@ -201,6 +293,7 @@ class PancakeSession {
 
     switch (data) {
       case RuntimeMessage():
+        final connectionGeneration = _connectionGeneration;
         for (var i = 0; i < data.message.length; i++) {
           final msg = data.message[i];
 
@@ -208,6 +301,7 @@ class PancakeSession {
             await Future.delayed(
               Duration(milliseconds: clamp(300, 5000, 200 + 100 * msg.length)),
             );
+            if (connectionGeneration != _connectionGeneration) return;
           }
           _pushSessionEvent(
             SessionMessageAppend(

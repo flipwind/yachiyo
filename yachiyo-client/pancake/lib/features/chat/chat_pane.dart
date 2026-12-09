@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pancake/application/provider/provider.dart';
 import 'package:pancake/core/model/message.dart';
+import 'package:pancake/features/connect/reconnecting_icon.dart';
 import 'package:pancake/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
@@ -209,8 +210,25 @@ class _ChatPaneState extends State<ChatPane> {
     final l10n = AppLocalizations.of(context);
     final texts = Theme.of(context).textTheme;
 
-    final provider = context.watch<PancakeProvider>();
-    registered = provider.data.registered;
+    final data = context.watch<PancakeProvider>().data;
+    final messages = data.messages;
+    registered = data.registered;
+    _handleMessageCountChange(messages);
+
+    final Widget? placeholder;
+    if (messages.isNotEmpty || (registered && !data.messagesLoaded)) {
+      placeholder = null;
+    } else if (data.phase == RuntimePhase.connecting ||
+        data.phase == RuntimePhase.reconnecting) {
+      placeholder = const _ConnectingPlaceholder(
+        key: ValueKey('connecting-placeholder'),
+      );
+    } else {
+      placeholder = const _EmptyMessagePlaceholder(
+        key: ValueKey('empty-chat-placeholder'),
+      );
+    }
+    final showScrollToBottom = !_isPositioning && !_isNearBottom;
 
     return Column(
       children: [
@@ -269,74 +287,72 @@ class _ChatPaneState extends State<ChatPane> {
           child: Column(
             children: [
               Expanded(
-                child: Consumer<PancakeProvider>(
-                  builder: (context, provider, child) {
-                    final messages = provider.data.messages;
-                    _handleMessageCountChange(messages);
-
-                    if (messages.isEmpty) {
-                      if (provider.data.phase == RuntimePhase.connecting ||
-                          (provider.data.registered &&
-                              !provider.data.messagesLoaded)) {
-                        return const SizedBox.shrink();
-                      }
-                      return _EmptyMessagePlaceholder();
-                    }
-                    final showScrollToBottom =
-                        !_isPositioning && !_isNearBottom;
-                    return Stack(
-                      children: [
-                        AnimatedOpacity(
-                          opacity: _isPositioning ? 0 : 1,
-                          duration: _isPositioning
-                              ? Duration.zero
-                              : const Duration(milliseconds: 120),
-                          curve: Curves.easeOut,
-                          child: ListView.builder(
-                            controller: listViewController,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            itemBuilder: (context, index) {
-                              final message = messages[index];
-                              return _MessageContainerWidget(message: message);
-                            },
-                            itemCount: messages.length,
+                child: Stack(
+                  children: [
+                    if (messages.isNotEmpty) ...[
+                      AnimatedOpacity(
+                        opacity: _isPositioning ? 0 : 1,
+                        duration: _isPositioning
+                            ? Duration.zero
+                            : const Duration(milliseconds: 120),
+                        curve: Curves.easeOut,
+                        child: ListView.builder(
+                          controller: listViewController,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
                           ),
+                          itemBuilder: (context, index) {
+                            final message = messages[index];
+                            return _MessageContainerWidget(message: message);
+                          },
+                          itemCount: messages.length,
                         ),
-                        Positioned(
-                          right: 16,
-                          bottom: 16,
-                          child: IgnorePointer(
-                            ignoring: !showScrollToBottom,
-                            child: AnimatedScale(
-                              scale: showScrollToBottom ? 1 : 0.8,
+                      ),
+                      Positioned(
+                        right: 16,
+                        bottom: 16,
+                        child: IgnorePointer(
+                          ignoring: !showScrollToBottom,
+                          child: AnimatedScale(
+                            scale: showScrollToBottom ? 1 : 0.8,
+                            duration: const Duration(milliseconds: 160),
+                            curve: Curves.easeOut,
+                            child: AnimatedOpacity(
+                              opacity: showScrollToBottom ? 1 : 0,
                               duration: const Duration(milliseconds: 160),
                               curve: Curves.easeOut,
-                              child: AnimatedOpacity(
-                                opacity: showScrollToBottom ? 1 : 0,
-                                duration: const Duration(milliseconds: 160),
-                                curve: Curves.easeOut,
-                                child: Badge.count(
-                                  count: _unreadCount,
-                                  maxCount: 99,
-                                  isLabelVisible: _unreadCount > 0,
-                                  child: FloatingActionButton.small(
-                                    heroTag: null,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onPressed: _scrollToBottom,
-                                    child: const Icon(Icons.arrow_downward),
-                                  ),
+                              child: Badge.count(
+                                count: _unreadCount,
+                                maxCount: 99,
+                                isLabelVisible: _unreadCount > 0,
+                                child: FloatingActionButton.small(
+                                  heroTag: null,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  onPressed: _scrollToBottom,
+                                  child: const Icon(Icons.arrow_downward),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    );
-                  },
+                      ),
+                    ],
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: TickerMode(
+                          enabled: widget.isVisible,
+                          child: MediaQuery.disableAnimationsOf(context)
+                              ? placeholder ?? const SizedBox.shrink()
+                              : AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  child: placeholder,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Card.outlined(
@@ -421,7 +437,39 @@ class _ChatPaneState extends State<ChatPane> {
   }
 }
 
+class _ConnectingPlaceholder extends StatelessWidget {
+  const _ConnectingPlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            const ReconnectingIcon(),
+            Flexible(
+              child: Text(
+                AppLocalizations.of(context).reconnecting,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyMessagePlaceholder extends StatelessWidget {
+  const _EmptyMessagePlaceholder({super.key});
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
