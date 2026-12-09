@@ -48,11 +48,13 @@ const exampleProviders = `  providers:
       base_url: https://deepseek.example
       secret: deepseek-test-key
       model: deepseek-test-model
+      decision: true
     - enabled: true
       name: qwen
       base_url: https://qwen.example
       secret: qwen-test-key
       model: qwen-test-model
+      decision: true
     - enabled: false
       name: backup
       base_url: https://backup.example
@@ -68,8 +70,8 @@ func TestConfigParse(t *testing.T) {
 		t.Fatalf("Parse() returned warnings %v and error %v", warns, err)
 	}
 
-	deepseek := LLMProvider{Enabled: true, Name: "deepseek", BaseURL: "https://deepseek.example", Secret: "deepseek-test-key", Model: "deepseek-test-model"}
-	qwen := LLMProvider{Enabled: true, Name: "qwen", BaseURL: "https://qwen.example", Secret: "qwen-test-key", Model: "qwen-test-model"}
+	deepseek := LLMProvider{Enabled: true, Name: "deepseek", BaseURL: "https://deepseek.example", Secret: "deepseek-test-key", Model: "deepseek-test-model", Decision: true}
+	qwen := LLMProvider{Enabled: true, Name: "qwen", BaseURL: "https://qwen.example", Secret: "qwen-test-key", Model: "qwen-test-model", Decision: true}
 	backup := LLMProvider{Enabled: false, Name: "backup", BaseURL: "https://backup.example", Secret: "backup-test-key", Model: "backup-test-model"}
 	want := Config{
 		Nickname:   "Test-Yachiyo",
@@ -194,7 +196,7 @@ func TestConfigParseChatRoleValidation(t *testing.T) {
 
 func TestConfigParseDecisionRoleWarnings(t *testing.T) {
 	unavailable := ywarning.New("llm.roles.decision",
-		"No available decision provider is provided. Test-Yachiyo would not answer any not-related group message.")
+		"No available decision provider is provided. Test-Yachiyo would not answer any non-related group message.")
 	missing := ywarning.FieldMissing("llm.roles.decision", "empty")
 	tests := []struct {
 		name, decision string
