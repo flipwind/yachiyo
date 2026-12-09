@@ -97,80 +97,85 @@ func parseOutput(schema string) (output, error) {
 	}, nil
 }
 
-func generate(ctx context.Context, client llm.Client, messages []llm.Message, tools tool.Set) (output, error) {
+func generate(ctx context.Context, clients []llm.Client, messages []llm.Message, tools tool.Set) (output, error) {
 	var lastErr error
 
-	var retryNum = 0
-
-	for step := 1; step <= maxSteps; step++ {
-		if err := ctx.Err(); err != nil {
-			return output{}, err
+	for index, client := range clients {
+		if index != 0 {
+			ylog.Info("Try using LLM #[%v] to generate.", index)
 		}
+		var retryNum = 0
+		for step := 1; step <= maxSteps; step++ {
+			if err := ctx.Err(); err != nil {
+				return output{}, err
+			}
 
-		ylog.Info("LLM step %v: requesting model", step)
-		if retryNum >= maxRetries {
-			return output{}, fmt.Errorf("LLM failed after %v attempts: %w", maxRetries, errors.Join(yerror.ErrLLMGenerate, lastErr))
-		}
+			ylog.Info("LLM step %v: requesting model", step)
+			if retryNum >= maxRetries {
+				return output{}, fmt.Errorf("LLM failed after %v attempts: %w", maxRetries, errors.Join(yerror.ErrLLMGenerate, lastErr))
+			}
 
-		response, err := client.Generate(ctx, llm.Request{
-			Messages: messages,
-			JSON:     true,
-			Tools:    tools.Specs(),
-		})
+			response, err := client.Generate(ctx, llm.Request{
+				Messages: messages,
+				JSON:     true,
+				Tools:    tools.Specs(),
+			})
 
-		if err != nil {
-			lastErr = err
-			ylog.Error("LLM Generating error, retrying: %v", err)
-			retryNum++
-			continue
-		}
-
-		switch response.FinishReason {
-		case llm.FinishStop:
-			out, err := parseOutput(response.Content)
 			if err != nil {
-				messages = append(messages, prompt.JSONReminder())
-
-				lastErr = fmt.Errorf("LLM output unusable: %w", err)
+				lastErr = err
+				ylog.Error("LLM Generating error, retrying: %v", err)
 				retryNum++
 				continue
 			}
-			ylog.Info("LLM finished after %v steps", step)
-			// If successfully generated, return.
-			return out, nil
-		case llm.FinishToolCall:
-			messages = append(messages, llm.Message{
-				Role:      llm.RoleAssistant,
-				Content:   response.Content,
-				ToolCalls: response.ToolCalls,
-			})
 
-			for _, call := range response.ToolCalls {
-				ylog.Info("LLM using tool call: `%v`(%v), ID [%v]", call.Name, call.Arguments, call.ID)
-				out := tools.Call(call.Name, call.Arguments)
+			switch response.FinishReason {
+			case llm.FinishStop:
+				out, err := parseOutput(response.Content)
+				if err != nil {
+					messages = append(messages, prompt.JSONReminder())
 
-				ylog.Info("LLM tool result: `%v` -> `%v`, ID [%v]", call.Name, out, call.ID)
+					lastErr = fmt.Errorf("LLM output unusable: %w", err)
+					retryNum++
+					continue
+				}
+				ylog.Info("LLM finished after %v steps", step)
+				// If successfully generated, return.
+				return out, nil
+			case llm.FinishToolCall:
 				messages = append(messages, llm.Message{
-					Role:       llm.RoleTool,
-					Content:    out,
-					ToolCallID: call.ID,
+					Role:      llm.RoleAssistant,
+					Content:   response.Content,
+					ToolCalls: response.ToolCalls,
 				})
+
+				for _, call := range response.ToolCalls {
+					ylog.Info("LLM using tool call: `%v`(%v), ID [%v]", call.Name, call.Arguments, call.ID)
+					out := tools.Call(call.Name, call.Arguments)
+
+					ylog.Info("LLM tool result: `%v` -> `%v`, ID [%v]", call.Name, out, call.ID)
+					messages = append(messages, llm.Message{
+						Role:       llm.RoleTool,
+						Content:    out,
+						ToolCallID: call.ID,
+					})
+				}
+			case llm.FinishLength:
+				return output{}, fmt.Errorf("model output exceeded limit: %w", yerror.ErrLLMGenerate)
+			case llm.FinishContentFilter:
+				return output{}, fmt.Errorf("output content is being filtered: %w", yerror.ErrLLMGenerate)
+			case llm.FinishUnavailable:
+				return output{}, fmt.Errorf("provider now unavailable: %w", yerror.ErrLLMGenerate)
+			case llm.FinishAborted:
+				return output{}, fmt.Errorf("output was aborted: %w", yerror.ErrLLMGenerate)
+			default:
+				lastErr = fmt.Errorf("unknown finish_reason: %v", response.FinishReason)
+				ylog.Error("Unexcepted finish_reason, retrying: %v", response.FinishReason)
+				retryNum++
+				continue
 			}
-		case llm.FinishLength:
-			return output{}, fmt.Errorf("model output exceeded limit: %w", yerror.ErrLLMGenerate)
-		case llm.FinishContentFilter:
-			return output{}, fmt.Errorf("output content is being filtered: %w", yerror.ErrLLMGenerate)
-		case llm.FinishUnavailable:
-			return output{}, fmt.Errorf("provider now unavailable: %w", yerror.ErrLLMGenerate)
-		case llm.FinishAborted:
-			return output{}, fmt.Errorf("output was aborted: %w", yerror.ErrLLMGenerate)
-		default:
-			lastErr = fmt.Errorf("unknown finish_reason: %v", response.FinishReason)
-			ylog.Error("Unexcepted finish_reason, retrying: %v", response.FinishReason)
-			retryNum++
-			continue
 		}
+		ylog.Error("LLM #[%v] exceeded %v steps, stop generating: %v", index, maxSteps, errors.Join(yerror.ErrLLMGenerate, lastErr))
 	}
 
-	return output{}, fmt.Errorf("LLM exceeded %v steps, stop generating: %w", maxSteps, errors.Join(yerror.ErrLLMGenerate, lastErr))
+	return output{}, fmt.Errorf("Neither LLM successed, stop generating: %w", errors.Join(yerror.ErrLLMGenerate, lastErr))
 }

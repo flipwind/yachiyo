@@ -10,6 +10,7 @@ import (
 	"yachiyo/yachiyo-gateway/wsjson"
 	"yachiyo/yachiyo-runtime/config"
 	"yachiyo/yachiyo-runtime/core"
+	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/llm/provider"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-runtime/store/sqlite3"
@@ -52,9 +53,18 @@ func run() error {
 		logger.SetLogLevel(logger.Info)
 	}
 
-	// TODO: LLM List
-	defaultProvider := cfg.LLM.Providers[cfg.LLM.Default]
-	llmClient := provider.NewOpenAIProvider(defaultProvider.BaseURL, defaultProvider.Secret, defaultProvider.Model)
+	chatProviders := cfg.LLM.Role.Chat
+	decisionProviders := cfg.LLM.Role.Decision
+
+	chatClients := make([]llm.Client, 0)
+	decisionClients := make([]llm.Client, 0)
+
+	for _, chat := range chatProviders {
+		chatClients = append(chatClients, provider.NewOpenAIProvider(chat.BaseURL, chat.Secret, chat.Model))
+	}
+	for _, decision := range decisionProviders {
+		decisionClients = append(decisionClients, provider.NewOpenAIProvider(decision.BaseURL, decision.Secret, decision.Model))
+	}
 
 	personality := state.BigFive{
 		Openness:          cfg.BigFive.Openness,
@@ -86,7 +96,10 @@ func run() error {
 		Personality:    personality,
 		Energy:         energy,
 	}, core.Deps{
-		LLM:   llmClient,
+		LLM: llm.Clients{
+			Chat:     chatClients,
+			Decision: decisionClients,
+		},
 		Store: storage,
 		Hub:   hub,
 	})

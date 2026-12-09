@@ -5,6 +5,11 @@ import (
 	"encoding/json"
 )
 
+type Clients struct {
+	Chat     []Client
+	Decision []Client
+}
+
 type Client interface {
 	Generate(ctx context.Context, req Request) (Response, error)
 }

@@ -24,42 +24,47 @@ func (c *Core) checkTokenThreshold(percentage float64, deltaLength int) (estimat
 	return token > int(math.Round(MAXTOKEN*percentage/100))
 }
 
-func summarize(ctx context.Context, client llm.Client, messages []llm.Message) (string, error) {
+func summarize(ctx context.Context, clients []llm.Client, messages []llm.Message) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	var lastErr error
-	for range 3 {
-		result, err := client.Generate(ctx, llm.Request{
-			Messages: messages,
-			JSON:     false,
-		})
+	for index, client := range clients {
+		if index != 0 {
+			ylog.Info("Try using LLM #[%v] to generate.", index)
+		}
+		for range 3 {
+			result, err := client.Generate(ctx, llm.Request{
+				Messages: messages,
+				JSON:     false,
+			})
 
-		if err != nil {
-			lastErr = err
-			ylog.Error("LLM compressing error, retrying: %v", err)
-			continue
+			if err != nil {
+				lastErr = err
+				ylog.Error("LLM compressing error, retrying: %v", err)
+				continue
+			}
+
+			if result.FinishReason != llm.FinishStop {
+				lastErr = fmt.Errorf("finish_reason of LLM generation is not `stop`.")
+				ylog.Error("LLM compressing error, retrying: %v", lastErr)
+				continue
+			}
+
+			if strings.TrimSpace(result.Content) == "" || !strings.ContainsAny(result.Content, "#*-~") {
+				lastErr = fmt.Errorf("LLM returns an empty or non-markdown message.")
+				ylog.Error("LLM compressing error, retrying: %v", lastErr)
+				continue
+			}
+
+			// If successfully generated, break.
+			return result.Content, nil
 		}
 
-		if result.FinishReason != llm.FinishStop {
-			lastErr = fmt.Errorf("finish_reason of LLM generation is not `stop`.")
-			ylog.Error("LLM compressing error, retrying: %v", lastErr)
-			continue
-		}
-
-		if strings.TrimSpace(result.Content) == "" || !strings.ContainsAny(result.Content, "#*-~") {
-			lastErr = fmt.Errorf("LLM returns an empty or non-markdown message.")
-			ylog.Error("LLM compressing error, retrying: %v", lastErr)
-			continue
-		}
-
-		// If successfully generated, break.
-		return result.Content, nil
+		ylog.Error("LLM #[%v] failed to compress after 3 attempts: %v", index, errors.Join(yerror.ErrLLMGenerate, lastErr))
 	}
 
-	err := fmt.Errorf("LLM failed to compress after 3 attempts: %w", errors.Join(yerror.ErrLLMGenerate, lastErr))
-
-	return "", err
+	return "", fmt.Errorf("Neither LLM successed to compress: %w", errors.Join(yerror.ErrLLMGenerate, lastErr))
 }
 
 type compressJob struct{}
@@ -101,7 +106,7 @@ func (c *Core) startCompress() {
 
 	c.busy = true
 	go func() {
-		sum, err := summarize(c.ctx, c.llm, messages)
+		sum, err := summarize(c.ctx, c.llm.Chat, messages)
 		summary.Content = sum
 		c.send(compressed{summary: summary, err: err})
 	}()

@@ -98,8 +98,11 @@ func fakeNewCore(t *testing.T) (*core.Core, chan action.Action) {
 		Energy:         energy,
 	}, core.Deps{
 		Store: st,
-		LLM:   &fakeLLM{},
-		Hub:   hub,
+		LLM: llm.Clients{
+			Chat:     []llm.Client{&fakeLLM{}},
+			Decision: nil,
+		},
+		Hub: hub,
 	})
 	fatal(err)
 

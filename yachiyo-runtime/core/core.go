@@ -29,14 +29,14 @@ type Options struct {
 // behavior components.
 type Deps struct {
 	Store      store.Store
-	LLM        llm.Client
+	LLM        llm.Clients
 	Hub        hub.Hub
 	Initiative InitiativePolicy //exhaustruct:optional
 }
 
 type Core struct {
 	opts  Options
-	llm   llm.Client
+	llm   llm.Clients
 	store store.Store
 	conv  *conversation.Conversation
 	state *state.State
@@ -54,8 +54,11 @@ type Core struct {
 }
 
 func New(opts Options, deps Deps) (*Core, error) {
-	if deps.LLM == nil {
-		return nil, errors.New("core: LLM is required")
+	if len(deps.LLM.Chat) == 0 {
+		return nil, errors.New("core: Chat LLM Client is required")
+	}
+	if len(deps.LLM.Decision) == 0 {
+		ylog.Warn("core decision LLM Client not set, skip non-related group messages")
 	}
 	if deps.Store == nil {
 		return nil, errors.New("core: Store is required")

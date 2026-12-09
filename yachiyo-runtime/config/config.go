@@ -32,11 +32,17 @@ type fileFactor struct {
 }
 
 type fileProvider struct {
-	Enabled *bool   `yaml:"enabled"`
-	Name    *string `yaml:"name"`
-	BaseUrl *string `yaml:"base_url"`
-	Secret  *string `yaml:"secret"`
-	Model   *string `yaml:"model"`
+	Enabled  *bool   `yaml:"enabled"`
+	Name     *string `yaml:"name"`
+	BaseUrl  *string `yaml:"base_url"`
+	Secret   *string `yaml:"secret"`
+	Model    *string `yaml:"model"`
+	Decision *bool   `yaml:"decision"` //exhaustruct:optional
+}
+
+type fileRole struct {
+	Chat     *[]string `yaml:"chat"`
+	Decision *[]string `yaml:"decision"`
 }
 
 type file struct {
@@ -66,8 +72,8 @@ type file struct {
 		} `yaml:"factors"`
 	} `yaml:"initiative"`
 	LLM struct {
-		DefaultProvider *string        `yaml:"default"`
-		Providers       []fileProvider `yaml:"providers"`
+		Roles     fileRole       `yaml:"roles"`
+		Providers []fileProvider `yaml:"providers"`
 	} `yaml:"llm"`
 }
 
@@ -101,15 +107,21 @@ type Initiative struct {
 }
 
 type LLMProvider struct {
-	Enabled bool
-	Name    string
-	BaseURL string
-	Secret  string
-	Model   string
+	Enabled  bool
+	Name     string
+	BaseURL  string
+	Secret   string
+	Model    string
+	Decision bool //exhaustruct:optional
+}
+
+type LLMRole struct {
+	Chat     []LLMProvider
+	Decision []LLMProvider
 }
 
 type LLM struct {
-	Default   string
+	Role      LLMRole
 	Providers map[string]LLMProvider
 }
 
@@ -301,8 +313,12 @@ func Parse(data []byte) (Config, []ywarning.Warning, error) {
 	}
 
 	// llm
-	if f.LLM.DefaultProvider == nil {
-		required("llm.default")
+	if f.LLM.Roles.Chat == nil || len(*f.LLM.Roles.Chat) == 0 {
+		required("llm.roles.chat")
+	}
+
+	if f.LLM.Roles.Decision == nil || len(*f.LLM.Roles.Decision) == 0 {
+		missing("llm.roles.decision", "empty")
 	}
 
 	if len(f.LLM.Providers) == 0 {
@@ -312,9 +328,15 @@ func Parse(data []byte) (Config, []ywarning.Warning, error) {
 	config.LLM.Providers = make(map[string]LLMProvider, len(f.LLM.Providers))
 
 	for i, p := range f.LLM.Providers {
+		pDecision := false
+
 		if p.Enabled == nil || p.Name == nil || p.BaseUrl == nil || p.Secret == nil || p.Model == nil {
 			incomplete(fmt.Sprintf("llm.providers[%v]", i))
 			continue
+		}
+
+		if p.Decision != nil {
+			pDecision = *p.Decision
 		}
 
 		name := strings.TrimSpace(*p.Name)
@@ -329,25 +351,45 @@ func Parse(data []byte) (Config, []ywarning.Warning, error) {
 		}
 
 		config.LLM.Providers[name] = LLMProvider{
-			Enabled: *p.Enabled,
-			Name:    name,
-			BaseURL: *p.BaseUrl,
-			Secret:  *p.Secret,
-			Model:   *p.Model,
+			Enabled:  *p.Enabled,
+			Name:     name,
+			BaseURL:  *p.BaseUrl,
+			Secret:   *p.Secret,
+			Model:    *p.Model,
+			Decision: pDecision,
 		}
 	}
 
-	defaultProviderFound := false
-	if f.LLM.DefaultProvider != nil {
-		defaultName := strings.TrimSpace(*f.LLM.DefaultProvider)
-		if p, ok := config.LLM.Providers[defaultName]; ok && p.Enabled {
-			config.LLM.Default = defaultName
-			defaultProviderFound = true
+	// llm role: chat
+	validChatProviderFound := false
+	if f.LLM.Roles.Chat != nil && len(*f.LLM.Roles.Chat) != 0 {
+		for _, c := range *f.LLM.Roles.Chat {
+			name := strings.TrimSpace(c)
+			if p, ok := config.LLM.Providers[name]; ok && p.Enabled {
+				config.LLM.Role.Chat = append(config.LLM.Role.Chat, config.LLM.Providers[name])
+				validChatProviderFound = true
+			}
 		}
 	}
 
-	if !defaultProviderFound {
-		errs = append(errs, fmt.Errorf("llm.providers: No available default provider is provided. %v may not process any input.", config.Nickname))
+	// llm role: decision
+	validDecisionProviderFound := false
+	if f.LLM.Roles.Decision != nil && len(*f.LLM.Roles.Decision) != 0 {
+		for _, c := range *f.LLM.Roles.Decision {
+			name := strings.TrimSpace(c)
+			if p, ok := config.LLM.Providers[name]; ok && p.Enabled && p.Decision {
+				config.LLM.Role.Decision = append(config.LLM.Role.Decision, config.LLM.Providers[name])
+				validDecisionProviderFound = true
+			}
+		}
+	}
+
+	if !validChatProviderFound {
+		errs = append(errs, fmt.Errorf("llm.roles.chat: No available chat provider is provided. %v may not process any input.", config.Nickname))
+	}
+
+	if !validDecisionProviderFound {
+		warns = append(warns, ywarning.New("llm.roles.decision", fmt.Sprintf("No available decision provider is provided. %v would not answer any non-related group message.", config.Nickname)))
 	}
 
 	if err := errors.Join(errs...); err != nil {
