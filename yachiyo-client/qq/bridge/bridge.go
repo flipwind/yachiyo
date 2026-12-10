@@ -12,6 +12,7 @@ import (
 	"yachiyo/yachiyo-client/qq/qq"
 	"yachiyo/yachiyo-client/qq/store"
 	"yachiyo/yachiyo-client/qq/yws"
+	"yachiyo/yachiyo-gateway/wsjson/model"
 	"yachiyo/yachiyo-util/logger"
 )
 
@@ -341,10 +342,20 @@ func (b *Bridge) handleGroupMessageLocked(ev qq.GroupMessageEvent, isAtEvent boo
 		bridgeLog.Debug("Deduplicated group trigger %s", ev.ID)
 		return
 	}
+
+	var recent []model.GroupRecentMessage
+	for _, msg := range b.store.GetGroupMessagesBefore(groupOpenID, ev.ID, 5) {
+		recent = append(recent, model.GroupRecentMessage{
+			Message: msg.Content,
+			Time:    msg.Timestamp,
+			Author:  msg.Author,
+		})
+	}
 	b.deliverInbound(yws.ClientMessage{
 		Message: content, Time: ts, Author: author, Path: "group/" + groupOpenID,
 		IsGroup:              true,
 		IsGroupDirectRelated: mentionsBot || b.store.IsBotMessageRef(groupOpenID, qq.ExtractRefMsgIdx(ev.MessageScene)),
+		GroupRecentMessages:  recent,
 	}, username, ev.ID, refIdx)
 }
 

@@ -276,6 +276,11 @@ func (c *Client) writeEnvelope(ctx context.Context, conn *websocket.Conn, catego
 		return err
 	}
 	data, raw, err := marshalEnvelope(category, typ, payload)
+	const gatewayReadLimit = 32 << 10 // Default WebSocket read limit in the wsjson gateway.
+	if msg, ok := payload.(ClientMessage); ok && len(raw) > gatewayReadLimit && len(msg.GroupRecentMessages) > 0 {
+		msg.GroupRecentMessages = nil
+		data, raw, err = marshalEnvelope(category, typ, msg)
+	}
 	if err != nil {
 		return err
 	}

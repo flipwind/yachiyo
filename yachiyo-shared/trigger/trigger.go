@@ -18,6 +18,14 @@ type UserMessage struct {
 
 	IsGroup              bool //exhaustruct:optional
 	IsGroupDirectRelated bool //exhaustruct:optional
+
+	GroupRecentMessages []GroupRecentMessage //exhaustruct:optional
+}
+
+type GroupRecentMessage struct {
+	Message string
+	Time    int64
+	Author  string
 }
 
 func (*UserMessage) trigger() {}

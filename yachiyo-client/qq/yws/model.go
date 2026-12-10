@@ -1,6 +1,10 @@
 package yws
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"yachiyo/yachiyo-gateway/wsjson/model"
+)
 
 type Envelope struct {
 	Category string          `json:"category"`
@@ -36,6 +40,8 @@ type ClientMessage struct {
 	Path                 string `json:"path,omitempty"`
 	IsGroup              bool   `json:"is_group,omitempty"`                //exhaustruct:optional
 	IsGroupDirectRelated bool   `json:"is_group_direct_related,omitempty"` //exhaustruct:optional
+
+	GroupRecentMessages []model.GroupRecentMessage `json:"group_recent_messages,omitempty"` //exhaustruct:optional
 }
 
 type RuntimeMessage struct {

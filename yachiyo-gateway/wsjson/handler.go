@@ -166,6 +166,15 @@ func (s *Service) handleInteraction(c *Client, message model.Envelope) {
 			author = "user"
 		}
 
+		var recent []trigger.GroupRecentMessage
+		for _, msg := range data.GroupRecentMessages {
+			recent = append(recent, trigger.GroupRecentMessage{
+				Message: msg.Message,
+				Time:    msg.Time,
+				Author:  msg.Author,
+			})
+		}
+
 		s.submit(&trigger.UserMessage{
 			Author:    author,
 			Platform:  c.Type,
@@ -176,6 +185,7 @@ func (s *Service) handleInteraction(c *Client, message model.Envelope) {
 
 			IsGroup:              data.IsGroup,
 			IsGroupDirectRelated: data.IsGroupDirectRelated,
+			GroupRecentMessages:  recent,
 		})
 	case "get_relative_message_history":
 		if s.checkClient(c) == false {

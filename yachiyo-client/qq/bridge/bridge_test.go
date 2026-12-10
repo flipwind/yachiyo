@@ -316,7 +316,7 @@ func TestPendingInboundFlushAndGroupReplyModeAndBotFilter(t *testing.T) {
 }
 
 func TestIsYouMentionAndSeparatedCacheTriggerDedup(t *testing.T) {
-	st := store.New(store.Options{RecentLimit: 100})
+	st := store.New(store.Options{RecentLimit: 1})
 	sender := &captureSender{}
 	br := NewWithOptions(nil, st, sender, Options{GroupReplyMode: "at_only"})
 
@@ -329,6 +329,8 @@ func TestIsYouMentionAndSeparatedCacheTriggerDedup(t *testing.T) {
 		t.Fatalf("expected is_you=true to forward, got %d", len(sender.msgs))
 	}
 
+	st.RecordBotMessage("G1", "M_RECALLED", "已撤回", time.Now().Unix())
+	st.MarkMessageRecalled("G1", "M_RECALLED")
 	ev := qq.GroupMessageEvent{
 		ID: "M_DUAL", GroupOpenID: "G1", Content: "帮我看看", Author: qq.GroupAuthor{MemberOpenID: "U1", Username: "小明"},
 	}
@@ -336,10 +338,18 @@ func TestIsYouMentionAndSeparatedCacheTriggerDedup(t *testing.T) {
 	if len(sender.msgs) != 1 {
 		t.Fatalf("non-@ first delivery should not forward yet, got %d", len(sender.msgs))
 	}
+	br.HandleGroupMessage(context.Background(), qq.GroupMessageEvent{
+		ID: "M_LATER", GroupOpenID: "G1", Content: "稍后发来的消息",
+	}, false)
 	br.HandleGroupMessage(context.Background(), ev, true)
 	br.HandleGroupMessage(context.Background(), ev, true)
-	if len(sender.msgs) != 2 || len(st.GetRecentMessages("G1", 10)) != 2 {
-		t.Fatalf("unexpected msgs=%d cached=%d", len(sender.msgs), len(st.GetRecentMessages("G1", 10)))
+	if cached := st.CountMessages(); len(sender.msgs) != 2 || cached != 4 {
+		t.Fatalf("unexpected msgs=%d cached=%d", len(sender.msgs), cached)
+	}
+	recent := sender.msgs[1].GroupRecentMessages
+	first := sender.msgs[0]
+	if len(recent) != 1 || recent[0].Message != first.Message || recent[0].Time != first.Time || recent[0].Author != first.Author {
+		t.Fatalf("expected only the earlier visible message, got %+v", recent)
 	}
 }
 

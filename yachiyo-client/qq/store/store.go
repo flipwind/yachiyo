@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -913,6 +914,46 @@ func (s *Store) GetMember(groupOpenID, memberOpenID string) (CachedMember, bool)
 
 func (s *Store) GetRecentMessages(groupOpenID string, limit int) []CachedMessage {
 	return s.getRecentByScope("group", groupOpenID, limit)
+}
+
+func (s *Store) GetGroupMessagesBefore(groupOpenID, messageID string, limit int) []CachedMessage {
+	if messageID == "" || limit <= 0 {
+		return nil
+	}
+	limit = min(limit, s.opts.RecentLimit)
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	rows, err := s.db.Query(`
+		SELECT message_id, ref_idx, member_openid, author, content, timestamp, is_self, recalled
+		FROM messages
+		WHERE scope_type = 'group' AND scope_id = ? AND recalled = 0 AND id < (
+			SELECT MIN(id) FROM messages
+			WHERE scope_type = 'group' AND scope_id = ? AND message_id = ?
+		)
+		ORDER BY id DESC LIMIT ?`, groupOpenID, groupOpenID, messageID, limit)
+	if err != nil {
+		storeLog.Warn("Query group messages before %s (%s) failed: %v", messageID, groupOpenID, err)
+		return nil
+	}
+	defer rows.Close()
+
+	recent := make([]CachedMessage, 0, limit)
+	for rows.Next() {
+		msg, err := scanMessage(rows)
+		if err != nil {
+			storeLog.Warn("Read cached group message failed: %v", err)
+			return nil
+		}
+		recent = append(recent, msg)
+	}
+	if err := rows.Err(); err != nil {
+		storeLog.Warn("Read cached group messages failed: %v", err)
+		return nil
+	}
+	slices.Reverse(recent)
+	return recent
 }
 
 func (s *Store) GetRecentPrivateMessages(userOpenID string, limit int) []CachedMessage {
