@@ -50,6 +50,10 @@ func (c *Core) pump() {
 func (c *Core) start(j job) {
 	switch task := j.(type) {
 	case userJob:
+		if task.msg.IsGroup && !task.msg.IsGroupDirectRelated && !task.decided {
+			c.startDecision(task)
+			return
+		}
 		c.startUser(task)
 	case initiativeJob:
 		c.startInitiative(task)
@@ -104,5 +108,7 @@ func (c *Core) finish(r result) {
 		c.finishReply(task)
 	case compressed:
 		c.finishCompress(task)
+	case decisionReply:
+		c.finishDecision(task)
 	}
 }

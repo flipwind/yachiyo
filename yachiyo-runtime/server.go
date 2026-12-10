@@ -11,6 +11,7 @@ import (
 	"yachiyo/yachiyo-runtime/config"
 	"yachiyo/yachiyo-runtime/core"
 	"yachiyo/yachiyo-runtime/llm"
+	"yachiyo/yachiyo-runtime/llm/decider"
 	"yachiyo/yachiyo-runtime/llm/provider"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-runtime/store/sqlite3"
@@ -57,13 +58,13 @@ func run() error {
 	decisionProviders := cfg.LLM.Role.Decision
 
 	chatClients := make([]llm.Client, 0)
-	decisionClients := make([]llm.Client, 0)
+	decisionClients := make([]llm.DecisionClient, 0)
 
 	for _, chat := range chatProviders {
 		chatClients = append(chatClients, provider.NewOpenAIProvider(chat.BaseURL, chat.Secret, chat.Model))
 	}
 	for _, decision := range decisionProviders {
-		decisionClients = append(decisionClients, provider.NewOpenAIProvider(decision.BaseURL, decision.Secret, decision.Model))
+		decisionClients = append(decisionClients, decider.NewTypeSafeProvider(decision.BaseURL, decision.Secret, decision.Model))
 	}
 
 	personality := state.BigFive{

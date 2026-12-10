@@ -6,6 +6,7 @@ import (
 	"yachiyo/yachiyo-runtime/event"
 	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/state"
+	"yachiyo/yachiyo-shared/trigger"
 	"yachiyo/yachiyo-util/logger"
 )
 
@@ -49,6 +50,20 @@ OUTPUT JSON ONLY. OUTPUT SHOULD ONLY START WITH '{' AND END WITH '}'.`,
 		Affect(snap.Mood, snap.Emotions),
 		snap.Energy,
 	)
+}
+
+func BuildDecision(snap state.Snapshot, cur trigger.UserMessage, nickname string) (string, string) {
+	const instruction = `Should the named assistant reply to the current message in this group chat?
+Answer yes if the message continues an exchange with the assistant or asks the group a question the assistant can usefully answer.
+Answer no if the message is meant for someone else or the assistant has no useful contribution.
+Use Assistant Energy (0 to 1) for borderline cases. Low energy favors staying quiet. High energy favors joining when the assistant has something relevant to add.`
+
+	state := fmt.Sprintf(`Conversation Type: Group Message
+Assistant Name: %s
+Assistant Energy: %v
+Current Group Message: %s
+`, nickname, snap.Energy, RenderUserMessage(cur))
+	return state, instruction
 }
 
 // System Prompt Builders

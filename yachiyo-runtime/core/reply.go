@@ -17,6 +17,7 @@ const keepNote = "-1"
 type userJob struct {
 	msg        trigger.UserMessage
 	compressed bool
+	decided    bool //exhaustruct:optional
 }
 
 func (userJob) isJob() {}
@@ -38,10 +39,28 @@ type reply struct {
 
 func (reply) isResult() {}
 
+type decisionReply struct {
+	userJob userJob
+	reply   bool
+	err     error
+}
+
+func (decisionReply) isResult() {}
+
 type sentMessage struct {
 	Address   address.Address
 	Content   []string
 	Timestamp time.Time
+}
+
+func (c *Core) startDecision(j userJob) {
+	state, instruction := prompt.BuildDecision(c.state.Snapshot(), j.msg, c.opts.Nickname)
+
+	c.busy = true
+	go func() {
+		decisionToReply, err := decide(c.ctx, c.llm.Decision, state, instruction)
+		c.send(decisionReply{userJob: j, reply: decisionToReply, err: err})
+	}()
 }
 
 func (c *Core) startUser(j userJob) {
@@ -124,6 +143,18 @@ func (c *Core) startGenerate(cause prompt.Cause, addr address.Address) {
 		out, err := generate(c.ctx, c.llm.Chat, prompts, tools)
 		c.send(reply{cause: cause, addr: addr, snap: snap, out: out, sent: sent, err: err})
 	}()
+}
+
+func (c *Core) finishDecision(r decisionReply) {
+	if r.err != nil {
+		ylog.Error("Failed to decide, skip: %v", r.err)
+		return
+	}
+
+	if r.reply {
+		r.userJob.decided = true
+		c.queue = append([]job{r.userJob}, c.queue...)
+	}
 }
 
 func (c *Core) finishReply(r reply) {

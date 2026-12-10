@@ -7,11 +7,16 @@ import (
 
 type Clients struct {
 	Chat     []Client
-	Decision []Client
+	Decision []DecisionClient
 }
 
 type Client interface {
 	Generate(ctx context.Context, req Request) (Response, error)
+}
+
+type DecisionClient interface {
+	// Noul evaluates the yes/no question in instructions against state and returns P(yes) in [0, 1].
+	Noul(ctx context.Context, state, instructions string) (float64, error)
 }
 
 type Role string

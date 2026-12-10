@@ -179,3 +179,26 @@ func generate(ctx context.Context, clients []llm.Client, messages []llm.Message,
 
 	return output{}, fmt.Errorf("Neither LLM successed, stop generating: %w", errors.Join(yerror.ErrLLMGenerate, lastErr))
 }
+
+func decide(ctx context.Context, clients []llm.DecisionClient, state, instruction string) (bool, error) {
+	const thremold = 0.6
+
+	for index, client := range clients {
+		if index != 0 {
+			ylog.Info("Try using LLM #[%v] to decide.", index)
+		}
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		ylog.Info("LLM deciding...")
+		p, err := client.Noul(ctx, state, instruction)
+		if err != nil {
+			ylog.Error("LLM failed to decide: %v", err)
+			continue
+		}
+		ylog.Info("Decision Model returns %v as its output.", p)
+		return p > thremold, nil
+	}
+
+	return false, fmt.Errorf("Neither LLM successed, stop generating: %w", yerror.ErrLLMGenerate)
+}
