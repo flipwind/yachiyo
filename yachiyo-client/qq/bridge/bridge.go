@@ -344,7 +344,7 @@ func (b *Bridge) handleGroupMessageLocked(ev qq.GroupMessageEvent, isAtEvent boo
 	}
 
 	var recent []model.GroupRecentMessage
-	for _, msg := range b.store.GetGroupMessagesBefore(groupOpenID, ev.ID, 5) {
+	for _, msg := range b.store.GetGroupMessagesBefore(groupOpenID, ev.ID, 15) {
 		recent = append(recent, model.GroupRecentMessage{
 			Message: msg.Content,
 			Time:    msg.Timestamp,
