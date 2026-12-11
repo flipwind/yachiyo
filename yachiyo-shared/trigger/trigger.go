@@ -23,9 +23,9 @@ type UserMessage struct {
 }
 
 type GroupRecentMessage struct {
-	Message string
-	Time    int64
-	Author  string
+	Message   string
+	Timestamp time.Time
+	Author    string
 }
 
 func (*UserMessage) trigger() {}

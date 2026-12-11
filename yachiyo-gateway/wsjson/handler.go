@@ -169,9 +169,9 @@ func (s *Service) handleInteraction(c *Client, message model.Envelope) {
 		var recent []trigger.GroupRecentMessage
 		for _, msg := range data.GroupRecentMessages {
 			recent = append(recent, trigger.GroupRecentMessage{
-				Message: msg.Message,
-				Time:    msg.Time,
-				Author:  msg.Author,
+				Message:   msg.Message,
+				Timestamp: time.Unix(msg.Time, 0),
+				Author:    msg.Author,
 			})
 		}
 

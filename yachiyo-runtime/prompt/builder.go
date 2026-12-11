@@ -58,11 +58,18 @@ Answer yes if the message continues an exchange with the assistant or asks the g
 Answer no if the message is meant for someone else or the assistant has no useful contribution.
 Use Assistant Energy (0 to 1) for borderline cases. Low energy favors staying quiet. High energy favors joining when the assistant has something relevant to add.`
 
+	gmsg := ""
+	for _, msg := range cur.GroupRecentMessages {
+		gmsg += fmt.Sprintf("[%s] %s: %s\n", msg.Timestamp.Format(timeLayout), msg.Author, msg.Message)
+	}
+
 	state := fmt.Sprintf(`Conversation Type: Group Message
 Assistant Name: %s
 Assistant Energy: %v
-Current Group Message: %s
-`, nickname, snap.Energy, RenderUserMessage(cur))
+Recent messages in this group before current message:
+%s
+Current group message: %s
+`, nickname, snap.Energy, gmsg, RenderUserMessage(cur))
 	return state, instruction
 }
 
