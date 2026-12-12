@@ -30,8 +30,7 @@ func TestParseOutput(t *testing.T) {
                 "value": %v
             }
         ]
-    },
-    "note": "-1"
+    }
 }`,
 			"Joy", c.intensity, c.value)
 		if _, err := parseOutput(raw); (err == nil) != c.result {

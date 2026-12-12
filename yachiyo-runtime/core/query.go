@@ -9,7 +9,7 @@ import (
 
 func (c *Core) processRuntimeStateRequest(t trigger.RuntimeStateRequest) action.Action {
 	actives := make([]action.OCCEmotion, 0)
-	snap := c.snapshot().State
+	snap := c.state.Snapshot()
 	for _, emo := range snap.Emotions {
 		actives = append(actives, action.OCCEmotion{
 			Type:      emo.Type.Name,

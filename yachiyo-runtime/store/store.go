@@ -10,7 +10,6 @@ import (
 type Checkpoint struct {
 	SavedAt  time.Time
 	State    state.Snapshot
-	Note     string
 	Sequence int64
 }
 

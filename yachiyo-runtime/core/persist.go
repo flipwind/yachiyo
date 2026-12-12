@@ -19,25 +19,10 @@ func (c *Core) newMeta(snap state.Snapshot, t time.Time) event.Meta {
 	}
 }
 
-type Snapshot struct {
-	State state.Snapshot
-	Note  string
-}
-
-func (c *Core) snapshot() Snapshot {
-	snap := Snapshot{
-		State: c.state.Snapshot(),
-		Note:  c.conv.Note(),
-	}
-
-	return snap
-}
-
 func (c *Core) checkpoint() error {
 	return c.store.SaveCheckpoint(store.Checkpoint{
 		SavedAt:  time.Now(),
 		State:    c.state.Snapshot(),
-		Note:     c.conv.Note(),
 		Sequence: c.conv.Sequence(),
 	})
 }
@@ -64,16 +49,4 @@ func (c *Core) commitSummary(summary conversation.Summary) error {
 
 	c.conv.SetSummary(summary)
 	return nil
-}
-
-func (c *Core) internalState() string {
-	msg := fmt.Sprintf("Received timetick %s\n", time.Now().Format("15:04:05"))
-
-	snap := c.snapshot().State
-	for _, s := range snap.Drives.All() {
-		msg += fmt.Sprintf("State: %v at %v, is %v\n", s.Name, s.Drive.Value, s.Drive.String())
-	}
-	msg += fmt.Sprintf("Energy: %v\n", snap.Energy)
-
-	return msg
 }

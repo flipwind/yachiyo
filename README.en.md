@@ -93,10 +93,6 @@ Following is the **must** output json format.
 {
   "thoughts": string,
   "change": {
-    "state_delta": {
-      "SocialDesire": -1 | 0 | 1,
-      "Interest": -1 | 0 | 1
-    },
     "affect_press": [
         {
             "emotion": string,
@@ -105,21 +101,8 @@ Following is the **must** output json format.
         },
         ...
     ]
-  },
-  "determination": {
-    "should_open_a_new_session": bool,
-    "should_wait_for_reply": bool
-  },
-  "note": string
+  }
 }
-```
-
-> `Urgency` is a custom unit. And you can give its prompt to LLMs like this:
-```md
-Urgency is a custom unit that measures the level of importance.   
-From lowest to highest, the six types are: Trivial, Low, Medium, High, Urgent, and Extreme.   
-These terms will be given strictly according to this rule.   
-If someone ask you to assign an Urgency, make sure to choose the appropriate type.
 ```
 
 > [!IMPORTANT]  

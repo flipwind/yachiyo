@@ -89,14 +89,11 @@ func (c *Core) tick(d time.Duration) {
 
 	c.saveCheckpoint()
 
-	ylog.Debug("%s", c.internalState())
-
 	snap := c.state.Snapshot()
 	now := time.Now()
 
 	if !c.busy && c.initiative.ShouldInitiative(snap, now) {
 		ylog.Info("Initiative triggered.")
-		c.state.Relieve(d)
 		c.queue = append(c.queue, initiativeJob{})
 	}
 }

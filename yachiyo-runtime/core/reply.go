@@ -12,8 +12,6 @@ import (
 	"yachiyo/yachiyo-util/yerror"
 )
 
-const keepNote = "-1"
-
 type userJob struct {
 	msg        trigger.UserMessage
 	compressed bool
@@ -31,7 +29,6 @@ func (initiativeJob) isJob() {}
 type reply struct {
 	cause prompt.Cause
 	addr  address.Address
-	snap  Snapshot
 	out   output
 	sent  []sentMessage
 	err   error
@@ -75,10 +72,10 @@ func (c *Core) startUser(j userJob) {
 
 	ylog.Info("Now processing user message [%v]", rendered)
 
-	snap := c.snapshot()
+	snap := c.state.Snapshot()
 
 	userMessage := event.UserMessage{
-		Meta:     c.newMeta(snap.State, j.msg.Timestamp),
+		Meta:     c.newMeta(snap, j.msg.Timestamp),
 		Content:  j.msg.Content,
 		Author:   j.msg.Author,
 		Platform: j.msg.Platform,
@@ -124,14 +121,13 @@ func (c *Core) startInitiative(j initiativeJob) {
 }
 
 func (c *Core) startGenerate(cause prompt.Cause, addr address.Address) {
-	snap := c.snapshot()
+	snap := c.state.Snapshot()
 	prompts := prompt.Build(prompt.Input{
 		Cause:        cause,
 		Nickname:     c.opts.Nickname,
 		SystemPrompt: c.opts.SystemPrompt,
 		Window:       c.conv.Window(),
-		State:        snap.State,
-		Note:         snap.Note,
+		State:        snap,
 	})
 
 	c.state.Touch(time.Now())
@@ -141,7 +137,7 @@ func (c *Core) startGenerate(cause prompt.Cause, addr address.Address) {
 	c.busy = true
 	go func() {
 		out, err := generate(c.ctx, c.llm.Chat, prompts, tools)
-		c.send(reply{cause: cause, addr: addr, snap: snap, out: out, sent: sent, err: err})
+		c.send(reply{cause: cause, addr: addr, out: out, sent: sent, err: err})
 	}()
 }
 
@@ -167,14 +163,14 @@ func (c *Core) finishReply(r reply) {
 	}
 
 	if r.err == nil {
-		c.applyOutput(r.out)
+		c.state.Apply(r.out.Change)
 	}
 
 	// After processed, store the assistant message
-	snap := c.snapshot()
+	snap := c.state.Snapshot()
 	for _, m := range r.sent {
 		if err := c.record(event.AssistantMessage{
-			Meta:       c.newMeta(snap.State, m.Timestamp),
+			Meta:       c.newMeta(snap, m.Timestamp),
 			Content:    m.Content,
 			Address:    m.Address,
 			Initiative: r.cause == prompt.Initiative,
@@ -189,8 +185,6 @@ func (c *Core) finishReply(r reply) {
 		c.hub.Deliver(errorAction(r.err, r.addr))
 		return
 	}
-
-	debugOutput(r.out.Thoughts, r.snap, c.snapshot())
 
 	ylog.Success("Yachiyo(%s): %#v", typ, r.out.Thoughts)
 
@@ -216,27 +210,5 @@ func errorAction(err error, addr address.Address) action.Action {
 		Code:    code,
 		Message: err.Error(),
 		Address: addr,
-	}
-}
-
-func debugOutput(thoughts string, c_formal Snapshot, c_later Snapshot) {
-	ylog.Debug(`== DEBUG MESSAGE ==
-Yachiyo > %v
-* Formal:
-%s
-* Later:
-%s
-%+v
-* Session Context: %s`,
-		thoughts, prompt.Drives(c_formal.State.Drives),
-		prompt.Drives(c_later.State.Drives), c_later.State.Determination,
-		c_later.Note)
-}
-
-func (c *Core) applyOutput(out output) {
-	c.state.Apply(out.Change)
-
-	if out.Note != keepNote {
-		c.conv.SetNote(out.Note)
 	}
 }

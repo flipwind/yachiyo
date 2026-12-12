@@ -25,15 +25,12 @@ type Input struct {
 	SystemPrompt string
 	Window       conversation.Window
 	State        state.Snapshot
-	Note         string
 }
 
-func statementPrompt(snap state.Snapshot, note string) string {
+func statementPrompt(snap state.Snapshot) string {
 	return fmt.Sprintf(`<Yachiyo Runtime>
 In this round of conversation, you must consider these statements and follow them.
-State: %s
 Last Active Time: %s
-Session Context: %s
 ---
 <Current Affect Engine>
 %s
@@ -44,9 +41,7 @@ This value is in [0, 1], which the more the value, the more energetic.
 ---
 Whatever the answer is, Remember YOU **MUST** FOLLOW THE JSON OUTPUT RULE.
 OUTPUT JSON ONLY. OUTPUT SHOULD ONLY START WITH '{' AND END WITH '}'.`,
-		Drives(snap.Drives),
 		snap.LastActive.Format(timeLayout),
-		note,
 		Affect(snap.Mood, snap.Emotions),
 		snap.Energy,
 	)
@@ -129,7 +124,7 @@ func Build(in Input) []llm.Message {
 		Role: llm.RoleSystem,
 		Content: fmt.Sprintf("<Triggered by [%s]>\n%s",
 			in.Cause.trigger(),
-			statementPrompt(in.State, in.Note),
+			statementPrompt(in.State),
 		),
 	}
 

@@ -18,27 +18,17 @@ const maxSteps = 10
 type llmOutput struct {
 	Thoughts string `json:"thoughts"`
 	Change   struct {
-		State struct {
-			SocialDesire int `json:"SocialDesire"`
-			Interest     int `json:"Interest"`
-		} `json:"state_delta"`
 		AffectPress []struct {
 			Emotion   string  `json:"emotion"`
 			Intensity string  `json:"intensity"`
 			Value     float64 `json:"value"`
 		} `json:"affect_press"`
 	} `json:"change"`
-	Determination struct {
-		NewSession   bool `json:"should_open_a_new_session"`
-		WaitForReply bool `json:"should_wait_for_reply"`
-	} `json:"determination"`
-	Note string `json:"note"`
 }
 
 type output struct {
 	Thoughts string
 	Change   state.Change
-	Note     string
 }
 
 func parseOutput(schema string) (output, error) {
@@ -85,15 +75,8 @@ func parseOutput(schema string) (output, error) {
 	return output{
 		Thoughts: llmoutput.Thoughts,
 		Change: state.Change{
-			SocialDesire: llmoutput.Change.State.SocialDesire,
-			Interest:     llmoutput.Change.State.Interest,
-			Emotions:     emotions,
-			Determination: state.Determination{
-				NewSession:   llmoutput.Determination.NewSession,
-				WaitForReply: llmoutput.Determination.WaitForReply,
-			},
+			Emotions: emotions,
 		},
-		Note: llmoutput.Note,
 	}, nil
 }
 

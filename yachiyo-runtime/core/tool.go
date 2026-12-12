@@ -9,12 +9,13 @@ import (
 	"yachiyo/yachiyo-runtime/hub"
 	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/prompt"
+	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-runtime/tool"
 	"yachiyo/yachiyo-shared/action"
 	"yachiyo/yachiyo-shared/address"
 )
 
-func getBuildinTools(snap Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub) []tool.Tool {
+func getBuildinTools(snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub) []tool.Tool {
 	builtinTools := make([]tool.Tool, 0)
 
 	test := tool.Tool{
@@ -33,7 +34,7 @@ func getBuildinTools(snap Snapshot, cause prompt.Cause, sent *[]sentMessage, hub
 			Name:        "get_runtime_affect",
 		},
 		Execute: func(payload string) (string, error) {
-			return prompt.Affect(snap.State.Mood, snap.State.Emotions), nil
+			return prompt.Affect(snap.Mood, snap.Emotions), nil
 		},
 	}
 
@@ -128,7 +129,7 @@ func getBuildinTools(snap Snapshot, cause prompt.Cause, sent *[]sentMessage, hub
 	return builtinTools
 }
 
-func getTools(ctx context.Context, snap Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub) []tool.Tool {
+func getTools(ctx context.Context, snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub) []tool.Tool {
 	tools := make([]tool.Tool, 0)
 
 	builtinTools := getBuildinTools(snap, cause, sent, hub)

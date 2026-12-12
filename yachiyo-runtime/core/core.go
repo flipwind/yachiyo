@@ -81,16 +81,14 @@ func New(opts Options, deps Deps) (*Core, error) {
 
 	snap := state.Initial(opts.Personality, time.Now())
 	elapsed := time.Duration(0)
-	note := ""
 	var sequence int64
 	if cp := restored.Checkpoint; cp != nil {
 		snap = cp.State
 		elapsed = time.Since(cp.SavedAt)
-		note = cp.Note
 		sequence = cp.Sequence
 	}
 
-	conv := conversation.Restore(restored.Events, restored.Summary, note, sequence)
+	conv := conversation.Restore(restored.Events, restored.Summary, sequence)
 	ylog.Success("Now history sequence at %v.", conv.Sequence())
 	st := state.Restore(opts.Personality, opts.Energy, snap)
 	if err := st.Advance(elapsed, time.Now()); err != nil {

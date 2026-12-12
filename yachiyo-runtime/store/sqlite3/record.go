@@ -35,60 +35,6 @@ func (r padRecord) pad() state.PAD {
 	}
 }
 
-type driveRecord struct {
-	Value float64 `json:"value"`
-}
-
-func toDriveRecord(d state.Drive) driveRecord {
-	return driveRecord{
-		Value: d.Value,
-	}
-}
-
-func (r driveRecord) drive() state.Drive {
-	return state.Drive{
-		Value: r.Value,
-	}
-}
-
-type drivesRecord struct {
-	SocialDesire driveRecord `json:"social_desire"`
-	Interest     driveRecord `json:"interest"`
-}
-
-func toDrivesRecord(d state.Drives) drivesRecord {
-	return drivesRecord{
-		SocialDesire: toDriveRecord(d.SocialDesire),
-		Interest:     toDriveRecord(d.Interest),
-	}
-}
-
-func (r drivesRecord) drives() state.Drives {
-	return state.Drives{
-		SocialDesire: r.SocialDesire.drive(),
-		Interest:     r.Interest.drive(),
-	}
-}
-
-type determinationRecord struct {
-	NewSession   bool `json:"new_session"`
-	WaitForReply bool `json:"wait_for_reply"`
-}
-
-func toDeterminationRecord(d state.Determination) determinationRecord {
-	return determinationRecord{
-		NewSession:   d.NewSession,
-		WaitForReply: d.WaitForReply,
-	}
-}
-
-func (r determinationRecord) determination() state.Determination {
-	return state.Determination{
-		NewSession:   r.NewSession,
-		WaitForReply: r.WaitForReply,
-	}
-}
-
 type addressRecord struct {
 	Content string `json:"content"`
 }
@@ -126,10 +72,8 @@ func (r occemotionRecord) emotion() (state.OCCEmotion, bool) {
 }
 
 type snapshotRecord struct {
-	Drives        drivesRecord        `json:"drives"`
-	Determination determinationRecord `json:"determination"`
-	Energy        float64             `json:"energy"`
-	LastActive    time.Time           `json:"last_active"`
+	Energy     float64   `json:"energy"`
+	LastActive time.Time `json:"last_active"`
 
 	DefaultMood padRecord          `json:"default_mood"`
 	Mood        padRecord          `json:"mood"`
@@ -143,13 +87,11 @@ func toSnapshotRecord(snap state.Snapshot) snapshotRecord {
 	}
 
 	return snapshotRecord{
-		Drives:        toDrivesRecord(snap.Drives),
-		Determination: toDeterminationRecord(snap.Determination),
-		Energy:        snap.Energy,
-		LastActive:    snap.LastActive,
-		DefaultMood:   toPADRecord(snap.DefaultMood),
-		Mood:          toPADRecord(snap.Mood),
-		Emotions:      emotionRecord,
+		Energy:      snap.Energy,
+		LastActive:  snap.LastActive,
+		DefaultMood: toPADRecord(snap.DefaultMood),
+		Mood:        toPADRecord(snap.Mood),
+		Emotions:    emotionRecord,
 	}
 }
 
@@ -165,13 +107,11 @@ func (r snapshotRecord) snapshot() state.Snapshot {
 	}
 
 	return state.Snapshot{
-		Drives:        r.Drives.drives(),
-		Determination: r.Determination.determination(),
-		Energy:        r.Energy,
-		LastActive:    r.LastActive,
-		DefaultMood:   r.DefaultMood.pad(),
-		Mood:          r.Mood.pad(),
-		Emotions:      emotions,
+		Energy:      r.Energy,
+		LastActive:  r.LastActive,
+		DefaultMood: r.DefaultMood.pad(),
+		Mood:        r.Mood.pad(),
+		Emotions:    emotions,
 	}
 
 }
@@ -266,7 +206,6 @@ func (r assistantMessageRecord) event() event.AssistantMessage {
 type checkpointRecord struct {
 	SavedAt  time.Time      `json:"saved_at"`
 	State    snapshotRecord `json:"state"`
-	Note     string         `json:"note"`
 	Sequence int64          `json:"sequence"`
 }
 
@@ -274,7 +213,6 @@ func toCheckpointRecord(c store.Checkpoint) checkpointRecord {
 	return checkpointRecord{
 		SavedAt:  c.SavedAt,
 		State:    toSnapshotRecord(c.State),
-		Note:     c.Note,
 		Sequence: c.Sequence,
 	}
 }
@@ -283,7 +221,6 @@ func (r checkpointRecord) checkpoint() store.Checkpoint {
 	return store.Checkpoint{
 		SavedAt:  r.SavedAt,
 		State:    r.State.snapshot(),
-		Note:     r.Note,
 		Sequence: r.Sequence,
 	}
 }

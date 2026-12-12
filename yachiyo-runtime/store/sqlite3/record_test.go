@@ -15,13 +15,11 @@ import (
 
 var embedTime = time.Date(2026, 1, 6, 8, 1, 6, 8, time.UTC)
 var embedSnapshot = state.Snapshot{
-	Drives:        state.NewDrives(),
-	Determination: state.NewDetermination(),
-	Energy:        1,
-	LastActive:    embedTime,
-	DefaultMood:   state.PAD{X: 0, Y: 1, Z: 1},
-	Mood:          state.PAD{X: 0, Y: 1, Z: 1},
-	Emotions:      []state.OCCEmotion{state.OCCEmotion{Type: state.Joy, Intensity: 1}},
+	Energy:      1,
+	LastActive:  embedTime,
+	DefaultMood: state.PAD{X: 0, Y: 1, Z: 1},
+	Mood:        state.PAD{X: 0, Y: 1, Z: 1},
+	Emotions:    []state.OCCEmotion{state.OCCEmotion{Type: state.Joy, Intensity: 1}},
 }
 
 func TestSummaryRound(t *testing.T) {
@@ -95,7 +93,6 @@ func TestCheckpointRound(t *testing.T) {
 	want := store.Checkpoint{
 		SavedAt:  embedTime,
 		State:    embedSnapshot,
-		Note:     "Iroha suki!",
 		Sequence: 168,
 	}
 

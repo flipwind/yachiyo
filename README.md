@@ -99,32 +99,16 @@ QQ 客户端 [`yachiyo-client/qq`](yachiyo-client/qq/README.md) 是一个独立�
 {
   "thoughts": string,
   "change": {
-    "state_delta": {
-      "SocialDesire": -1 | 0 | 1,
-      "Interest": -1 | 0 | 1
-    },
     "affect_press": [
-        {
+      {
             "emotion": string,
             "intensity": string,
             "value": double,
-        },
-        ...
+      },
+      ...
     ]
-  },
-  "determination": {
-    "should_open_a_new_session": bool,
-    "should_wait_for_reply": bool
-  },
-  "note": string
+  }
 }
-```
-
-> `Urgency` 是一个预设的单位。你可以这么告诉模型：
-```md
-Urgency 是一个预设的单位，用于测量重要程度。
-六个子项从最弱到最强分别是 Trivial，Low，Medium，High，Urgent 和 Extreme。
-这些术语需要严格按照规定输出；如果被需要输出一个 Urgency 单位，请选取合适的类型。
 ```
 
 > [!IMPORTANT]  

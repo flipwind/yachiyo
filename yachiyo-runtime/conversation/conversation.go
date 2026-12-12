@@ -36,16 +36,14 @@ type Conversation struct {
 	events   []event.Event
 	summary  *Summary
 	startAt  int
-	note     string
 	sequence int64
 }
 
-func Restore(events []event.Event, summary *Summary, note string, sequence int64) *Conversation {
+func Restore(events []event.Event, summary *Summary, sequence int64) *Conversation {
 	conv := &Conversation{
 		events:   slices.Clone(events),
 		summary:  nil,
 		startAt:  0,
-		note:     note,
 		sequence: sequence,
 	}
 
@@ -90,10 +88,6 @@ func (c *Conversation) Events() []event.Event {
 	return slices.Clone(c.events)
 }
 
-func (c *Conversation) Note() string {
-	return c.note
-}
-
 func (c *Conversation) SetSummary(s Summary) {
 	c.summary = &s
 
@@ -104,8 +98,4 @@ func (c *Conversation) SetSummary(s Summary) {
 			break
 		}
 	}
-}
-
-func (c *Conversation) SetNote(note string) {
-	c.note = note
 }

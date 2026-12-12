@@ -26,7 +26,7 @@ func (l *fakeLLM) Generate(ctx context.Context, req llm.Request) (llm.Response, 
 		l.called = true
 		return llm.Response{
 			FinishReason: llm.FinishToolCall,
-			Content: "",
+			Content:      "",
 			ToolCalls: []llm.ToolCall{
 				{
 					ID:        "call_1",
@@ -39,7 +39,7 @@ func (l *fakeLLM) Generate(ctx context.Context, req llm.Request) (llm.Response, 
 
 	return llm.Response{
 		FinishReason: llm.FinishStop,
-		Content:      `{"thoughts":"ok","note":"-1"}`,
+		Content:      `{"thoughts":"ok","change":{"affect_press":[]}}`,
 		ToolCalls:    make([]llm.ToolCall, 0),
 	}, nil
 }
