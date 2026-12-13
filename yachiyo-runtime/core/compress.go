@@ -19,6 +19,7 @@ import (
 // Currently the MAXTOKEN is fixed at 500K.
 func (c *Core) checkTokenThreshold(percentage float64, deltaLength int) (estimate bool) {
 	const MAXTOKEN = 500 * 1000
+	deltaLength += len(prompt.Concerns(c.state.Snapshot().Concerns))
 	token := prompt.EstimateTokens(c.opts.SystemPrompt, c.conv.Window(), c.opts.Nickname, deltaLength)
 
 	return token > int(math.Round(MAXTOKEN*percentage/100))

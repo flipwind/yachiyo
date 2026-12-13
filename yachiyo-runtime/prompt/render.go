@@ -38,6 +38,15 @@ Active Moods:
 %s`, cur.Category(), cur.String(), moods)
 }
 
+func Concerns(concerns []state.Concern) string {
+	cs := ""
+	for index, c := range concerns {
+		cs += fmt.Sprintf("{index: %d} [Created at %s; Intensity: %.2f; Memory: %.2f] %q\n",
+				index, c.CreateAt.Format(timeLayout), c.Intensity, c.Memory, c.Content)
+	}
+	return cs
+}
+
 func UserMessage(m event.UserMessage) string {
 	return userMessage(m.Author, m.Platform, m.Content, m.Address, m.Timestamp)
 }

@@ -101,12 +101,16 @@ QQ 客户端 [`yachiyo-client/qq`](yachiyo-client/qq/README.md) 是一个独立�
   "change": {
     "affect_press": [
       {
-            "emotion": string,
-            "intensity": string,
-            "value": double,
+        "emotion": string,
+        "intensity": {"level": string, "value": double}
       },
       ...
-    ]
+    ],
+    "concerns": {
+      "add": [],
+      "update": [],
+      "delete": []
+    }
   }
 }
 ```

@@ -94,13 +94,17 @@ Following is the **must** output json format.
   "thoughts": string,
   "change": {
     "affect_press": [
-        {
-            "emotion": string,
-            "intensity": string,
-            "value": double,
-        },
-        ...
-    ]
+      {
+        "emotion": string,
+        "intensity": {"level": string, "value": double}
+      },
+      ...
+    ],
+    "concerns": {
+      "add": [],
+      "update": [],
+      "delete": []
+    }
   }
 }
 ```

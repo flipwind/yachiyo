@@ -15,6 +15,10 @@ import (
 
 var embedTime = time.Date(2026, 1, 6, 8, 1, 6, 8, time.UTC)
 var embedSnapshot = state.Snapshot{
+	Concerns: []state.Concern{
+		{ID: uuid.NewV7(), CreateAt: embedTime, Content: "未读完的文章", Intensity: 0.7, Memory: 0.35},
+		{ID: uuid.NewV7(), CreateAt: embedTime.Add(time.Minute), Content: "新话题", Intensity: 0.2, Memory: 0.9},
+	},
 	Energy:      1,
 	LastActive:  embedTime,
 	DefaultMood: state.PAD{X: 0, Y: 1, Z: 1},
@@ -109,5 +113,27 @@ func TestCheckpointRound(t *testing.T) {
 	}
 	if !reflect.DeepEqual(*restored.Checkpoint, want) {
 		t.Errorf("\nGot > %+v, \nWant> %+v", *restored.Checkpoint, want)
+	}
+}
+
+func TestLoadCheckpointWithoutConcerns(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	_, err = s.db.Exec(`INSERT INTO checkpoint (id, state_at, schema_version, payload)
+        VALUES (1, 0, 1, '{"state":{"energy":0.6},"sequence":42}')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp := restored.Checkpoint
+	if cp == nil || cp.Sequence != 42 || cp.State.Energy != 0.6 || len(cp.State.Concerns) != 0 {
+		t.Fatalf("unexpected checkpoint: %+v", cp)
 	}
 }

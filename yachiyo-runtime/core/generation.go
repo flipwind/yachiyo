@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"uuid"
 	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/prompt"
 	"yachiyo/yachiyo-runtime/state"
@@ -15,14 +17,55 @@ import (
 const maxRetries = 3
 const maxSteps = 10
 
+type llmValue struct {
+	Level string   `json:"level"`
+	Value *float64 `json:"value"`
+}
+
+func (v llmValue) parse() (float64, error) {
+	var inf, sup float64
+	switch v.Level {
+	case "slight":
+		inf, sup = 0, 1.0/3
+	case "moderate":
+		inf, sup = 1.0/3, 2.0/3
+	case "high":
+		inf, sup = 2.0/3, 1
+	default:
+		return 0, fmt.Errorf("invalid level %q", v.Level)
+	}
+
+	if v.Value == nil {
+		return 0, errors.New("missing value")
+	}
+	val := *v.Value
+	if val < inf || val > sup {
+		return 0, fmt.Errorf("value %v should be in [%v, %v] for %s", val, inf, sup, v.Level)
+	}
+	return val, nil
+}
+
 type llmOutput struct {
 	Thoughts string `json:"thoughts"`
 	Change   struct {
 		AffectPress []struct {
-			Emotion   string  `json:"emotion"`
-			Intensity string  `json:"intensity"`
-			Value     float64 `json:"value"`
+			Emotion   string   `json:"emotion"`
+			Intensity llmValue `json:"intensity"`
 		} `json:"affect_press"`
+		Concerns struct {
+			Add []struct {
+				Content   string   `json:"content"`
+				Intensity llmValue `json:"intensity"`
+				Memory    llmValue `json:"memory"`
+			} `json:"add"`
+			Update []struct {
+				ID        *int      `json:"id"`
+				Content   *string   `json:"content"`
+				Intensity *llmValue `json:"intensity"`
+				Recall    bool      `json:"recall"`
+			} `json:"update"`
+			Delete []*int `json:"delete"`
+		} `json:"concerns"`
 	} `json:"change"`
 }
 
@@ -31,56 +74,84 @@ type output struct {
 	Change   state.Change
 }
 
-func parseOutput(schema string) (output, error) {
+func parseOutput(schema string, concerns []state.Concern) (output, error) {
 	var llmoutput llmOutput
 
 	if err := json.Unmarshal([]byte(schema), &llmoutput); err != nil {
 		return output{}, fmt.Errorf("json unmarshal error: %w", err)
 	}
 
-	emotions := make([]state.OCCEmotion, 0)
+	var change state.Change
 	for _, affect := range llmoutput.Change.AffectPress {
 		typ, ok := state.OCCEmotionMap[affect.Emotion]
 		if !ok {
 			return output{}, fmt.Errorf("affect emotion type invalid")
 		}
-
-		val := affect.Value
-		var inf, sup float64
-		switch affect.Intensity {
-		case "slight":
-			inf, sup = 0, 1.0/3
-		case "moderate":
-			inf, sup = 1.0/3, 2.0/3
-		case "high":
-			inf, sup = 2.0/3, 1
-		default:
-			return output{}, errors.New("affect emotion intensity invalid")
+		intensity, err := affect.Intensity.parse()
+		if err != nil {
+			return output{}, fmt.Errorf("affect intensity: %w", err)
 		}
+		change.Emotions = append(change.Emotions, state.OCCEmotion{Type: typ, Intensity: intensity})
+	}
 
-		if val < inf || val > sup {
-			return output{},
-				fmt.Errorf("affect emotion value not match intensity: <%v> should be in [%v, %v], (%v)",
-					val, inf, sup, affect.Intensity)
+	for _, add := range llmoutput.Change.Concerns.Add {
+		if strings.TrimSpace(add.Content) == "" {
+			return output{}, errors.New("empty concern content")
 		}
+		intensity, err := add.Intensity.parse()
+		if err != nil {
+			return output{}, fmt.Errorf("concern intensity: %w", err)
+		}
+		memory, err := add.Memory.parse()
+		if err != nil {
+			return output{}, fmt.Errorf("concern memory: %w", err)
+		}
+		change.AddConcerns = append(change.AddConcerns, state.NewConcern(add.Content, intensity, memory))
+	}
 
-		emotions = append(emotions, state.OCCEmotion{
-			Type:      typ,
-			Intensity: val,
-		})
+	used := make(map[int]bool)
+	resolve := func(id *int) (uuid.UUID, error) {
+		if id == nil || *id < 0 || *id >= len(concerns) {
+			return uuid.Nil(), errors.New("invalid concern id")
+		}
+		if used[*id] {
+			return uuid.Nil(), fmt.Errorf("duplicate concern id %d", *id)
+		}
+		used[*id] = true
+		return concerns[*id].ID, nil
+	}
+	for _, update := range llmoutput.Change.Concerns.Update {
+		id, err := resolve(update.ID)
+		if err != nil {
+			return output{}, err
+		}
+		if update.Content != nil && strings.TrimSpace(*update.Content) == "" {
+			return output{}, errors.New("empty concern content")
+		}
+		item := state.ConcernUpdate{ID: id, Content: update.Content, Recall: update.Recall, Intensity: nil}
+		if update.Intensity != nil {
+			intensity, err := update.Intensity.parse()
+			if err != nil {
+				return output{}, fmt.Errorf("concern intensity: %w", err)
+			}
+			item.Intensity = &intensity
+		}
+		change.UpdateConcerns = append(change.UpdateConcerns, item)
+	}
+	for _, index := range llmoutput.Change.Concerns.Delete {
+		id, err := resolve(index)
+		if err != nil {
+			return output{}, err
+		}
+		change.DeleteConcerns = append(change.DeleteConcerns, id)
 	}
 
 	ylog.Debug("Parsed LLM output schema: `%s`", schema)
 
-	return output{
-		Thoughts: llmoutput.Thoughts,
-		Change: state.Change{
-			Emotions: emotions,
-		},
-	}, nil
+	return output{Thoughts: llmoutput.Thoughts, Change: change}, nil
 }
 
-func generate(ctx context.Context, clients []llm.Client, messages []llm.Message, tools tool.Set) (output, error) {
+func generate(ctx context.Context, clients []llm.Client, messages []llm.Message, tools tool.Set, concerns []state.Concern) (output, error) {
 	var lastErr error
 
 	for index, client := range clients {
@@ -113,7 +184,7 @@ func generate(ctx context.Context, clients []llm.Client, messages []llm.Message,
 
 			switch response.FinishReason {
 			case llm.FinishStop:
-				out, err := parseOutput(response.Content)
+				out, err := parseOutput(response.Content, concerns)
 				if err != nil {
 					messages = append(messages, prompt.JSONReminder())
 

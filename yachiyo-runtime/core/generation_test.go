@@ -26,14 +26,13 @@ func TestParseOutput(t *testing.T) {
         "affect_press": [
             {
                 "emotion": "%s",
-                "intensity": "%s",
-                "value": %v
+                "intensity": {"level": "%s", "value": %v}
             }
         ]
     }
 }`,
 			"Joy", c.intensity, c.value)
-		if _, err := parseOutput(raw); (err == nil) != c.result {
+		if _, err := parseOutput(raw, nil); (err == nil) != c.result {
 			t.Errorf("%s/%v: err = %v, want ok = %v", c.intensity, c.value, err, c.result)
 		}
 	}

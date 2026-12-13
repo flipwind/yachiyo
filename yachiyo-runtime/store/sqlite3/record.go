@@ -71,9 +71,18 @@ func (r occemotionRecord) emotion() (state.OCCEmotion, bool) {
 	}, ok
 }
 
+type concernRecord struct {
+	ID        uuid.UUID `json:"id"`
+	CreateAt  time.Time `json:"create_at"`
+	Content   string    `json:"content"`
+	Intensity float64   `json:"intensity"`
+	Memory    float64   `json:"memory"`
+}
+
 type snapshotRecord struct {
-	Energy     float64   `json:"energy"`
-	LastActive time.Time `json:"last_active"`
+	Concerns   []concernRecord `json:"concerns"`
+	Energy     float64         `json:"energy"`
+	LastActive time.Time       `json:"last_active"`
 
 	DefaultMood padRecord          `json:"default_mood"`
 	Mood        padRecord          `json:"mood"`
@@ -86,7 +95,13 @@ func toSnapshotRecord(snap state.Snapshot) snapshotRecord {
 		emotionRecord = append(emotionRecord, toOCCEmotionRecord(emo))
 	}
 
+	concerns := make([]concernRecord, 0, len(snap.Concerns))
+	for _, c := range snap.Concerns {
+		concerns = append(concerns, concernRecord(c))
+	}
+
 	return snapshotRecord{
+		Concerns:    concerns,
 		Energy:      snap.Energy,
 		LastActive:  snap.LastActive,
 		DefaultMood: toPADRecord(snap.DefaultMood),
@@ -106,7 +121,13 @@ func (r snapshotRecord) snapshot() state.Snapshot {
 		emotions = append(emotions, e)
 	}
 
+	concerns := make([]state.Concern, 0, len(r.Concerns))
+	for _, c := range r.Concerns {
+		concerns = append(concerns, state.Concern(c))
+	}
+
 	return state.Snapshot{
+		Concerns:    concerns,
 		Energy:      r.Energy,
 		LastActive:  r.LastActive,
 		DefaultMood: r.DefaultMood.pad(),

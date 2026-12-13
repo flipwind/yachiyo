@@ -136,7 +136,7 @@ func (c *Core) startGenerate(cause prompt.Cause, addr address.Address) {
 	tools := getTools(c.ctx, snap, cause, &sent, c.hub)
 	c.busy = true
 	go func() {
-		out, err := generate(c.ctx, c.llm.Chat, prompts, tools)
+		out, err := generate(c.ctx, c.llm.Chat, prompts, tools, snap.Concerns)
 		c.send(reply{cause: cause, addr: addr, out: out, sent: sent, err: err})
 	}()
 }

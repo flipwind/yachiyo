@@ -35,6 +35,9 @@ Last Active Time: %s
 <Current Affect Engine>
 %s
 ---
+<Concerns>
+%s
+---
 <Energy>
 This value is in [0, 1], which the more the value, the more energetic.
 %v
@@ -43,6 +46,7 @@ Whatever the answer is, Remember YOU **MUST** FOLLOW THE JSON OUTPUT RULE.
 OUTPUT JSON ONLY. OUTPUT SHOULD ONLY START WITH '{' AND END WITH '}'.`,
 		snap.LastActive.Format(timeLayout),
 		Affect(snap.Mood, snap.Emotions),
+		Concerns(snap.Concerns),
 		snap.Energy,
 	)
 }
