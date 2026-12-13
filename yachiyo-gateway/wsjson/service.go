@@ -95,6 +95,11 @@ func (s *Service) Send(a action.Action) error {
 			})
 		}
 
+		concerns := make([]model.Concern, 0)
+		for _, item := range t.Concerns {
+			concerns = append(concerns, model.Concern(item))
+		}
+
 		return c.send("state", "runtime_state", &model.RuntimeState{
 			Timetick: t.Timetick,
 			Energy:   t.Energy,
@@ -111,6 +116,7 @@ func (s *Service) Send(a action.Action) error {
 				Dominance: t.Affect.Dominance,
 				Actives:   actives,
 			},
+			Concerns: concerns,
 		})
 	case *action.MessageHistory:
 		c, err := s.getClient(t)

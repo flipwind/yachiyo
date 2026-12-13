@@ -380,6 +380,18 @@ class PancakeSession {
                     )
                     .toList(),
               ),
+              concerns: state.concerns
+                  .map(
+                    (item) => Concern(
+                      createAt: DateTime.fromMillisecondsSinceEpoch(
+                        item.createAt * 1000,
+                      ),
+                      intensity: item.intensity,
+                      memory: item.memory,
+                      content: item.content,
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         );

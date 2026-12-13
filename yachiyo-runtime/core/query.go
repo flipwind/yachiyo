@@ -17,6 +17,16 @@ func (c *Core) processRuntimeStateRequest(t trigger.RuntimeStateRequest) action.
 		})
 	}
 
+	concerns := make([]action.Concern, 0)
+	for _, item := range snap.Concerns {
+		concerns = append(concerns, action.Concern{
+			CreateAt:  item.CreateAt.Unix(),
+			Intensity: item.Intensity,
+			Memory:    item.Memory,
+			Content:   item.Content,
+		})
+	}
+
 	return &action.RuntimeState{
 		Timetick: time.Now().Unix(),
 		Energy:   snap.Energy,
@@ -27,7 +37,8 @@ func (c *Core) processRuntimeStateRequest(t trigger.RuntimeStateRequest) action.
 			Dominance: snap.Mood.Dominance(),
 			Actives:   actives,
 		},
-		Address: t.Address,
+		Concerns: concerns,
+		Address:  t.Address,
 	}
 }
 

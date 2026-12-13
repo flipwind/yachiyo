@@ -43,6 +43,9 @@ class _ObservePaneState extends State<ObservePane> {
       );
     } else {
       final affect = state.affect;
+      final concerns = state.concerns;
+      const concernPadding = EdgeInsets.symmetric(vertical: 16, horizontal: 12);
+      final dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
       return SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
@@ -87,9 +90,7 @@ class _ObservePaneState extends State<ObservePane> {
                       children: [
                         Text(l10n.lastUpdate, style: texts.titleMedium),
                         Text(
-                          DateFormat(
-                            'yyyy-MM-dd HH:mm:ss',
-                          ).format(state.timetick),
+                          dateFormat.format(state.timetick),
                           style: texts.bodyMedium,
                         ),
                       ],
@@ -266,10 +267,119 @@ class _ObservePaneState extends State<ObservePane> {
                 ),
               ),
             ),
+            if (concerns.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Card(
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(24),
+                    bottom: Radius.circular(8),
+                  ),
+                ),
+                child: Padding(
+                  padding: concernPadding,
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      const Icon(Icons.numbers_outlined, size: 24),
+                      Text(l10n.concerns, style: texts.titleMedium),
+                    ],
+                  ),
+                ),
+              ),
+              for (final (index, item) in concerns.indexed)
+                Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: const Radius.circular(8),
+                      bottom: Radius.circular(
+                        index == concerns.length - 1 ? 24 : 8,
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: concernPadding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                const Icon(Icons.event_note_outlined, size: 16),
+                                Flexible(
+                                  child: Text(
+                                    dateFormat.format(item.createAt),
+                                    style: texts.bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                Tooltip(
+                                  message: l10n.concernIntensity,
+                                  child: _ConcernBadge(
+                                    Icons.favorite_outlined,
+                                    item.intensity,
+                                  ),
+                                ),
+                                Tooltip(
+                                  message: l10n.concernMemory,
+                                  child: _ConcernBadge(
+                                    Icons.timeline_outlined,
+                                    item.memory,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        Text(item.content, style: texts.bodyMedium),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
       );
     }
+  }
+}
+
+class _ConcernBadge extends StatelessWidget {
+  final IconData icon;
+  final double value;
+
+  const _ConcernBadge(this.icon, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Badge(
+      backgroundColor: colors.secondaryContainer,
+      textColor: colors.onSecondaryContainer,
+      textStyle: Theme.of(context).textTheme.labelMedium,
+      largeSize: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Icon(icon, size: 12, color: colors.onSecondaryContainer),
+          Text(value.toStringAsFixed(2)),
+        ],
+      ),
+    );
   }
 }
 

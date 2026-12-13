@@ -25,11 +25,13 @@ class RuntimeStateData implements DataPack {
   final int timetick;
   final double energy;
   final RuntimeAffectData affect;
+  final List<ConcernData> concerns;
 
   RuntimeStateData({
     required this.timetick,
     required this.energy,
     required this.affect,
+    required this.concerns,
   });
 
   factory RuntimeStateData.fromJson(Map<String, dynamic> json) {
@@ -37,6 +39,9 @@ class RuntimeStateData implements DataPack {
       timetick: json["timetick"] as int,
       energy: (json["energy"] as num).toDouble(),
       affect: RuntimeAffectData.fromJson(json["affect"] as Map<String, dynamic>),
+      concerns: (json["concerns"] as List<dynamic>? ?? const [])
+          .map((item) => ConcernData.fromJson(item as Map<String, dynamic>))
+          .toList(),
     );
   }
 
@@ -49,6 +54,7 @@ class RuntimeStateData implements DataPack {
       "timetick": timetick,
       "energy": energy,
       "affect": affect.toJson(),
+      "concerns": concerns.map((item) => item.toJson()).toList(),
     };
   }
 }
@@ -108,5 +114,37 @@ class OCCEmotionData {
 
   Map<String, dynamic> toJson() {
     return {"type": type, "intensity": intensity};
+  }
+}
+
+class ConcernData {
+  final int createAt;
+  final double intensity;
+  final double memory;
+  final String content;
+
+  ConcernData({
+    required this.createAt,
+    required this.intensity,
+    required this.memory,
+    required this.content,
+  });
+
+  factory ConcernData.fromJson(Map<String, dynamic> json) {
+    return ConcernData(
+      createAt: json["create_at"] as int,
+      intensity: (json["intensity"] as num).toDouble(),
+      memory: (json["memory"] as num).toDouble(),
+      content: json["content"] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      "create_at": createAt,
+      "intensity": intensity,
+      "memory": memory,
+      "content": content,
+    };
   }
 }

@@ -16,6 +16,14 @@ type RuntimeState struct {
 		Dominance float64      `json:"dominance"`
 		Actives   []OCCEmotion `json:"actives"`
 	} `json:"affect"`
+	Concerns []Concern `json:"concerns"`
+}
+
+type Concern struct {
+	CreateAt  int64   `json:"create_at"`
+	Intensity float64 `json:"intensity"`
+	Memory    float64 `json:"memory"`
+	Content   string  `json:"content"`
 }
 
 type OCCEmotion struct {

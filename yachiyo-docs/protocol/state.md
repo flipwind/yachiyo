@@ -34,6 +34,12 @@ data {
                 intensity: float64
             }
         ]
+    },
+    concerns: {
+        create_at: int64,
+        intensity: float64,
+        memory: float64,
+        content: string
     }
 }
 ```
@@ -47,3 +53,9 @@ data {
     - `actives` 表示空间中活跃的情绪**列表**。  
         - `type` 表示情绪的名称；
         - `intensity` 表示情绪的强度，在 `[0, 1]` 中。
+`concerns` 表示关心事项。
+- 其中：
+    - `create_at` 表示创建的时间。
+    - `intensity` 表示关心程度，在 `[0, 1]` 中。
+    - `memory` 表示印象大小，在 `[0, 1]` 中。
+    - `content` 表示事项内容。
