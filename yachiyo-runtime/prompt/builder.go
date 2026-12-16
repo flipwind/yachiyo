@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"fmt"
+	"time"
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/event"
 	"yachiyo/yachiyo-runtime/llm"
@@ -27,10 +28,18 @@ type Input struct {
 	State        state.Snapshot
 }
 
-func statementPrompt(snap state.Snapshot) string {
+func statementPrompt(snap state.Snapshot, now time.Time) string {
+	lastActive, elapsed := "unknown", "unknown"
+	if !snap.LastActive.IsZero() {
+		lastActive = snap.LastActive.In(now.Location()).Format(timeLayout)
+		elapsed = now.Sub(snap.LastActive).Truncate(time.Second).String()
+	}
+
 	return fmt.Sprintf(`<Yachiyo Runtime>
 In this round of conversation, you must consider these statements and follow them.
+Current Time: %s
 Last Active Time: %s
+Time Since Last Activity: %s
 ---
 <Current Affect Engine>
 %s
@@ -44,7 +53,8 @@ This value is in [0, 1], which the more the value, the more energetic.
 ---
 Whatever the answer is, Remember YOU **MUST** FOLLOW THE JSON OUTPUT RULE.
 OUTPUT JSON ONLY. OUTPUT SHOULD ONLY START WITH '{' AND END WITH '}'.`,
-		snap.LastActive.Format(timeLayout),
+		now.Format(timeLayout+" Monday UTC-07:00"),
+		lastActive, elapsed,
 		Affect(snap.Mood, snap.Emotions),
 		Concerns(snap.Concerns),
 		snap.Energy,
@@ -128,7 +138,7 @@ func Build(in Input) []llm.Message {
 		Role: llm.RoleSystem,
 		Content: fmt.Sprintf("<Triggered by [%s]>\n%s",
 			in.Cause.trigger(),
-			statementPrompt(in.State),
+			statementPrompt(in.State, time.Now()),
 		),
 	}
 
