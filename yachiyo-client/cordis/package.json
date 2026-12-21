@@ -1,0 +1,21 @@
+{
+  "name": "yachiyo-cordis",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node index.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cordisjs/fs": "2.0.0-rc.3",
+    "@cordisjs/fs-node": "1.0.0-rc.1",
+    "@cordisjs/include": "2.0.0-rc.3",
+    "@cordisjs/spec": "1.0.0-rc.1",
+    "cordis": "4.0.0-rc.16"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
+  }
+}

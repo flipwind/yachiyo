@@ -1,0 +1,5 @@
+- id: yachiyo
+  name: ./plugins/yachiyo/index.ts
+  config:
+    gateway: ws://localhost:16899/ws/
+    clientId: "replace-with-a-uuid"
