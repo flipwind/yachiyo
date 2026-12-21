@@ -22,6 +22,7 @@ data {
     client_type: string
     client_name: string
     client_id: string
+    description?: string
 }
 ```
 
@@ -32,6 +33,7 @@ data {
 - `client_name` 是一个字符串，该字段会被告知 LLM，建议增加其可读性。限定于 16 个字符及以内，**仅允许** `a-z`, `A-Z`, `_`, `0-9`, `!`, `?` 字符。
 - `client_id` 是该 client 的唯一标识符。请注意，相同 client 的多次连接应复用同一 `client_id`；为了方便处理，该字段**必须使用 uuid**。  
     注意，同一 client 仅能同时拥有一个连接。当新的连接使用相同 `client_id` 注册时，gateway 将会拒绝或替换已有连接。
+- `description`（可选）用于向模型描述该客户端的交互环境。推荐更为简短的、必要的描述。
 
 ### 注册成功
 

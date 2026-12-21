@@ -15,6 +15,7 @@ import (
 	"yachiyo/yachiyo-runtime/tool"
 	"yachiyo/yachiyo-shared/action"
 	"yachiyo/yachiyo-shared/address"
+	"yachiyo/yachiyo-shared/endpoint"
 )
 
 type scheduleRequester func(context.Context, scheduleRequest) scheduleResponse
@@ -211,23 +212,25 @@ func getBuildinTools(ctx context.Context, snap state.Snapshot, cause prompt.Caus
 	return builtinTools
 }
 
-func getTools(ctx context.Context, snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub, requestSchedule scheduleRequester) []tool.Tool {
+func getTools(ctx context.Context, snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub, requestSchedule scheduleRequester, clients []endpoint.Endpoint) []tool.Tool {
 	tools := make([]tool.Tool, 0)
 
 	builtinTools := getBuildinTools(ctx, snap, cause, sent, hub, requestSchedule)
 	tools = append(tools, builtinTools...)
-	for _, t := range hub.ClientTools() {
-		tools = append(tools, tool.Tool{
-			Spec: llm.ToolSpec{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  t.Parameters,
-			},
-			Execute: func(payload string) (string, error) {
-				reqID := uuid.NewV7()
-				return hub.UseTool(ctx, t.Address, reqID.String(), t.Name, payload)
-			},
-		})
+	for _, client := range clients {
+		for _, t := range client.Tools {
+			tools = append(tools, tool.Tool{
+				Spec: llm.ToolSpec{
+					Name:        t.Name,
+					Description: t.Description,
+					Parameters:  t.Parameters,
+				},
+				Execute: func(payload string) (string, error) {
+					reqID := uuid.NewV7()
+					return hub.UseTool(ctx, t.Address, reqID.String(), t.Name, payload)
+				},
+			})
+		}
 	}
 
 	return tools

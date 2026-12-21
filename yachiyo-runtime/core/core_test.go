@@ -60,8 +60,8 @@ func (h *fakeHub) Deliver(a action.Action) {
 func (h *fakeHub) AvailableAddresses(cap string) ([]address.Address, error) {
 	return make([]address.Address, 0), nil
 }
-func (h *fakeHub) ClientTools() []endpoint.RemoteTool {
-	return make([]endpoint.RemoteTool, 0)
+func (h *fakeHub) Clients() []endpoint.Endpoint {
+	return nil
 }
 func (h *fakeHub) SendMessage(a action.AssistantMessage) error {
 	h.outbox <- &a

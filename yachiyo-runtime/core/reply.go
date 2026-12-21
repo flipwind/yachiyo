@@ -139,7 +139,9 @@ func (c *Core) startScheduled(j scheduledJob) {
 
 func (c *Core) startGenerate(t prompt.Trigger, addr address.Address) {
 	snap := c.state.Snapshot()
+	clients := c.hub.Clients()
 	prompts := prompt.Build(prompt.Input{
+		Clients:      clients,
 		Trigger:      t,
 		Nickname:     c.opts.Nickname,
 		SystemPrompt: c.opts.SystemPrompt,
@@ -150,7 +152,7 @@ func (c *Core) startGenerate(t prompt.Trigger, addr address.Address) {
 	c.state.Touch(time.Now())
 
 	var sent []sentMessage
-	tools := getTools(c.ctx, snap, t.Cause, &sent, c.hub, c.requestSchedule)
+	tools := getTools(c.ctx, snap, t.Cause, &sent, c.hub, c.requestSchedule, clients)
 	c.busy = true
 	go func() {
 		out, err := generate(c.ctx, c.llm.Chat, prompts, tools, snap.Concerns)

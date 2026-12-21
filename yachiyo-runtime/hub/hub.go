@@ -10,7 +10,7 @@ import (
 type Hub interface {
 	Deliver(a action.Action)
 	AvailableAddresses(cap string) ([]address.Address, error)
-	ClientTools() []endpoint.RemoteTool
+	Clients() []endpoint.Endpoint
 	SendMessage(a action.AssistantMessage) error
 	UseTool(ctx context.Context, addr address.Address, reqID, toolName, payload string) (string, error)
 }

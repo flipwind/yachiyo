@@ -97,25 +97,17 @@ func (h *Hub) AvailableAddresses(cap string) ([]address.Address, error) {
 
 	addrs := make([]address.Address, 0)
 
-	h.mu.RLock()
-	routes := maps.Clone(h.routes)
-	h.mu.RUnlock()
-
-	for _, service := range routes {
-		if provider, ok := service.(EndpointProvider); ok {
-			for _, client := range provider.Clients() {
-				if client.Capability.Has(cap) {
-					addrs = append(addrs, client.Address)
-				}
-			}
+	for _, client := range h.Clients() {
+		if client.Capability.Has(cap) {
+			addrs = append(addrs, client.Address)
 		}
 	}
 
 	return addrs, nil
 }
 
-func (h *Hub) ClientTools() []endpoint.RemoteTool {
-	tools := make([]endpoint.RemoteTool, 0)
+func (h *Hub) Clients() []endpoint.Endpoint {
+	var clients []endpoint.Endpoint
 
 	h.mu.RLock()
 	routes := maps.Clone(h.routes)
@@ -123,13 +115,11 @@ func (h *Hub) ClientTools() []endpoint.RemoteTool {
 
 	for _, service := range routes {
 		if provider, ok := service.(EndpointProvider); ok {
-			for _, client := range provider.Clients() {
-				tools = append(tools, slices.Clone(client.Tools)...)
-			}
+			clients = append(clients, provider.Clients()...)
 		}
 	}
 
-	return tools
+	return clients
 }
 
 func (h *Hub) SendMessage(a action.AssistantMessage) error {

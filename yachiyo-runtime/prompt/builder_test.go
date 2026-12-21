@@ -23,7 +23,7 @@ func lastNonSystemRole(msgs []llm.Message) llm.Role {
 func TestStatementPromptTime(t *testing.T) {
 	now := time.Date(2026, 12, 16, 0, 5, 0, 0, time.FixedZone("UTC+8", 8*60*60))
 	snap := state.Snapshot{LastActive: now.Add(-15 * time.Minute).UTC()}
-	got := statementPrompt(snap, now)
+	got := statementPrompt(snap, nil, now)
 	for _, want := range []string{
 		"Current Time: 2026.12.16 00:05:00 Wednesday UTC+08:00",
 		"Last Active Time: 2026.12.15 23:50:00",

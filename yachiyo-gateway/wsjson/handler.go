@@ -98,6 +98,7 @@ func (s *Service) handleConnection(c *Client, message model.Envelope) {
 		c.Type = data.ClientType
 		c.Name = data.ClientName
 		c.ID = clientID
+		c.Description = strings.TrimSpace(data.Description)
 		c.LastHeartbeatTime = time.Now()
 
 		s.clients[clientID] = c

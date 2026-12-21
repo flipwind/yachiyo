@@ -12,9 +12,10 @@ import (
 )
 
 type Client struct {
-	Type string //exhaustruct:optional
-	Name string //exhaustruct:optional
-	ID   string //exhaustruct:optional
+	Type        string //exhaustruct:optional
+	Name        string //exhaustruct:optional
+	ID          string //exhaustruct:optional
+	Description string //exhaustruct:optional
 
 	Capability *endpoint.Capability
 	Tools      []endpoint.RemoteTool

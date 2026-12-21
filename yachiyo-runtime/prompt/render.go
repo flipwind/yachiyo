@@ -2,12 +2,14 @@ package prompt
 
 import (
 	"fmt"
+	"strings"
 	"time"
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/event"
 	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-shared/address"
+	"yachiyo/yachiyo-shared/endpoint"
 	"yachiyo/yachiyo-shared/trigger"
 )
 
@@ -20,6 +22,24 @@ func userMessage(author, platform, content string, address address.Address, t ti
 
 func RenderUserMessage(m trigger.UserMessage) string {
 	return userMessage(m.Author, m.Platform, m.Content, m.Address, m.Timestamp)
+}
+
+func Clients(clients []endpoint.Endpoint) string {
+	if len(clients) == 0 {
+		return "None"
+	}
+	lines := make([]string, 0, len(clients))
+	for _, client := range clients {
+		description := "client not provided"
+		if client.Description != "" {
+			description = client.Description
+		}
+		lines = append(lines, fmt.Sprintf(`Client: [%s]
+Root Address: %s
+Description: %q`,
+			client.Name, client.Address.Content, description))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func Affect(cur state.PAD, emotion []state.OCCEmotion) string {
@@ -42,7 +62,7 @@ func Concerns(concerns []state.Concern) string {
 	cs := ""
 	for index, c := range concerns {
 		cs += fmt.Sprintf("{index: %d} [Created at %s; Intensity: %.2f; Memory: %.2f] %q\n",
-				index, c.CreateAt.Format(timeLayout), c.Intensity, c.Memory, c.Content)
+			index, c.CreateAt.Format(timeLayout), c.Intensity, c.Memory, c.Content)
 	}
 	return cs
 }

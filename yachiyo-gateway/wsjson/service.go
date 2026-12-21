@@ -9,8 +9,8 @@ import (
 	"slices"
 	"sync"
 	"time"
-	"yachiyo/yachiyo-gateway/wsjson/model"
 	"yachiyo/yachiyo-gateway/pending"
+	"yachiyo/yachiyo-gateway/wsjson/model"
 	"yachiyo/yachiyo-shared/action"
 	"yachiyo/yachiyo-shared/address"
 	"yachiyo/yachiyo-shared/endpoint"
@@ -228,11 +228,12 @@ func (s *Service) Clients() []endpoint.Endpoint {
 
 	for _, c := range s.clients {
 		li = append(li, endpoint.Endpoint{
-			Name:       c.Name,
-			ID:         c.ID,
-			Address:    s.clientAddress(c),
-			Capability: c.Capability.Clone(),
-			Tools:      slices.Clone(c.Tools),
+			Name:        c.Name,
+			Description: c.Description,
+			ID:          c.ID,
+			Address:     s.clientAddress(c),
+			Capability:  c.Capability.Clone(),
+			Tools:       slices.Clone(c.Tools),
 		})
 	}
 	return li
