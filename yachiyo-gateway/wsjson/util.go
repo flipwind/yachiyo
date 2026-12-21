@@ -20,6 +20,7 @@ func (s *Service) handleWebsocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	conn.SetReadLimit(1 << 20) // 1 MiB per message
 	client := NewClient(conn)
 	go client.Run(s.unregister, s.handleReceive)
 }
