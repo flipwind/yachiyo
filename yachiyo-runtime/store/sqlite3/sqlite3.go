@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/event"
+	"yachiyo/yachiyo-runtime/schedule"
 	"yachiyo/yachiyo-runtime/store"
+	"yachiyo/yachiyo-shared/address"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -78,6 +81,18 @@ func Open(path string) (*Storage, error) {
 		return nil, fmt.Errorf("processing storage of `contextnode` error: %w", err)
 	}
 
+	if _, err = db.Exec(`
+	CREATE TABLE IF NOT EXISTS schedules(
+		id TEXT PRIMARY KEY,
+		address TEXT NOT NULL,
+		content TEXT NOT NULL,
+		due_at INTEGER NOT NULL
+	);
+	`); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("processing storage of `schedules` error: %w", err)
+	}
+
 	return &Storage{
 		db: db,
 	}, nil
@@ -103,11 +118,44 @@ func (s *Storage) Load() (store.Restored, error) {
 		return store.Restored{}, fmt.Errorf("error when loading summary: %w", err)
 	}
 
+	schedules, err := s.loadSchedules()
+	if err != nil {
+		return store.Restored{}, fmt.Errorf("error when loading schedules: %w", err)
+	}
+
 	return store.Restored{
 		Events:     events,
 		Checkpoint: checkpoint,
 		Summary:    summary,
+		Schedules:  schedules,
 	}, nil
+}
+
+func (s *Storage) loadSchedules() ([]schedule.Item, error) {
+	rows, err := s.db.Query(`SELECT id, address, content, due_at FROM schedules ORDER BY due_at ASC, id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]schedule.Item, 0)
+	for rows.Next() {
+		var id, addr, content string
+		var dueAt int64
+		if err := rows.Scan(&id, &addr, &content, &dueAt); err != nil {
+			return nil, err
+		}
+		parsed, err := uuid.Parse(id)
+		if err != nil {
+			return nil, fmt.Errorf("invalid schedule id: %w", err)
+		}
+		items = append(items, schedule.Item{ID: parsed, Address: address.New(addr), Content: content, DueAt: time.Unix(dueAt, 0)})
+	}
+
+	if errs := rows.Err(); errs != nil {
+		return []schedule.Item{}, errs
+	}
+
+	return items, nil
 }
 
 func (s *Storage) loadEvents() ([]event.Event, error) {
@@ -298,4 +346,14 @@ func (s *Storage) SaveSummary(sum conversation.Summary) error {
 	}
 
 	return nil
+}
+
+func (s *Storage) AddSchedule(item schedule.Item) error {
+	_, err := s.db.Exec(`INSERT INTO schedules (id, address, content, due_at) VALUES (?, ?, ?, ?)`, item.ID.String(), item.Address.Content, item.Content, item.DueAt.Unix())
+	return err
+}
+
+func (s *Storage) DeleteSchedule(id uuid.UUID) error {
+	_, err := s.db.Exec(`DELETE FROM schedules WHERE id = ?`, id.String())
+	return err
 }

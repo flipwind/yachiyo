@@ -8,6 +8,7 @@ import (
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/hub"
 	"yachiyo/yachiyo-runtime/llm"
+	"yachiyo/yachiyo-runtime/schedule"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-runtime/store"
 	"yachiyo/yachiyo-shared/trigger"
@@ -35,20 +36,22 @@ type Deps struct {
 }
 
 type Core struct {
-	opts  Options
-	llm   llm.Clients
-	store store.Store
-	conv  *conversation.Conversation
-	state *state.State
+	opts     Options
+	llm      llm.Clients
+	store    store.Store
+	conv     *conversation.Conversation
+	state    *state.State
+	schedule schedule.Schedule
 
 	inbox      chan trigger.Trigger
 	stopped    chan struct{}
 	hub        hub.Hub
 	initiative InitiativePolicy
 
-	results chan result
-	queue   []job //exhaustruct:optional
-	busy    bool  //exhaustruct:optional
+	results          chan result
+	scheduleRequests chan scheduleRequest
+	queue            []job //exhaustruct:optional
+	busy             bool  //exhaustruct:optional
 
 	ctx context.Context //exhaustruct:optional
 }
@@ -96,17 +99,19 @@ func New(opts Options, deps Deps) (*Core, error) {
 	}
 
 	core = &Core{
-		opts:  opts,
-		llm:   deps.LLM,
-		store: deps.Store,
-		conv:  conv,
-		state: st,
+		opts:     opts,
+		llm:      deps.LLM,
+		store:    deps.Store,
+		conv:     conv,
+		state:    st,
+		schedule: schedule.New(restored.Schedules),
 
-		results:    make(chan result, 1),
-		inbox:      make(chan trigger.Trigger, 2048),
-		stopped:    make(chan struct{}),
-		hub:        deps.Hub,
-		initiative: policy,
+		results:          make(chan result, 1),
+		scheduleRequests: make(chan scheduleRequest),
+		inbox:            make(chan trigger.Trigger, 2048),
+		stopped:          make(chan struct{}),
+		hub:              deps.Hub,
+		initiative:       policy,
 	}
 
 	ylog.Success("Successfully restored/created checkpoint and histories.")

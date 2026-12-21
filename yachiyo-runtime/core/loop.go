@@ -32,6 +32,8 @@ func (c *Core) Run(ctx context.Context) {
 			c.tick(time.Second)
 		case t := <-c.results:
 			c.finish(t)
+		case req := <-c.scheduleRequests:
+			c.handleScheduleRequest(req)
 		}
 		c.pump()
 	}
@@ -59,6 +61,8 @@ func (c *Core) start(j job) {
 		c.startInitiative(task)
 	case compressJob:
 		c.startCompress()
+	case scheduledJob:
+		c.startScheduled(task)
 	}
 }
 
@@ -95,6 +99,10 @@ func (c *Core) tick(d time.Duration) {
 	if !c.busy && c.initiative.ShouldInitiative(snap, now) {
 		ylog.Info("Initiative triggered.")
 		c.queue = append(c.queue, initiativeJob{})
+	}
+
+	for _, item := range c.popDueSchedules(now) {
+		c.queue = append(c.queue, scheduledJob{item: item})
 	}
 }
 

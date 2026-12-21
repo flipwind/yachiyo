@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,13 +10,16 @@ import (
 	"yachiyo/yachiyo-runtime/hub"
 	"yachiyo/yachiyo-runtime/llm"
 	"yachiyo/yachiyo-runtime/prompt"
+	"yachiyo/yachiyo-runtime/schedule"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-runtime/tool"
 	"yachiyo/yachiyo-shared/action"
 	"yachiyo/yachiyo-shared/address"
 )
 
-func getBuildinTools(snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub) []tool.Tool {
+type scheduleRequester func(context.Context, scheduleRequest) scheduleResponse
+
+func getBuildinTools(ctx context.Context, snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub, requestSchedule scheduleRequester) []tool.Tool {
 	builtinTools := make([]tool.Tool, 0)
 
 	test := tool.Tool{
@@ -124,15 +128,93 @@ func getBuildinTools(snap state.Snapshot, cause prompt.Cause, sent *[]sentMessag
 		},
 	}
 
-	builtinTools = append(builtinTools, test, get_affect, availableAddr, commitMessage)
+	scheduleAddTool := tool.Tool{
+		Spec: llm.ToolSpec{
+			Name:        "schedule_add",
+			Description: "Create a one-time scheduled appointment. Address is optional. If omitted, decide the target address when the appointment fires.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"due_at":{"type":"string","description":"Due time in RFC3339 format"},"content":{"type":"string"},"address":{"type":"string"}},"required":["due_at","content"]}`),
+		},
+		Execute: func(payload string) (string, error) {
+			var args struct {
+				DueAt   time.Time `json:"due_at"`
+				Content string    `json:"content"`
+				Address string    `json:"address"`
+			}
+			if err := json.Unmarshal([]byte(payload), &args); err != nil {
+				return "", err
+			}
+			if args.DueAt.IsZero() || args.Content == "" {
+				return "", errors.New("due_at and content are required")
+			}
+			item := schedule.Item{ID: uuid.NewV7(), Address: address.New(args.Address), Content: args.Content, DueAt: args.DueAt}
+			response := requestSchedule(ctx, scheduleRequest{operation: scheduleAdd, item: item, response: make(chan scheduleResponse, 1)})
+			if response.err != nil {
+				return "", response.err
+			}
+			return response.created.ID.String(), nil
+		},
+	}
+
+	scheduleDeleteTool := tool.Tool{
+		Spec: llm.ToolSpec{Name: "schedule_delete", Description: "Delete a scheduled appointment by ID.", Parameters: json.RawMessage(`{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`)},
+		Execute: func(payload string) (string, error) {
+			var args struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal([]byte(payload), &args); err != nil {
+				return "", err
+			}
+			id, err := uuid.Parse(args.ID)
+			if err != nil {
+				return "", err
+			}
+			response := requestSchedule(ctx, scheduleRequest{operation: scheduleDelete, id: id, response: make(chan scheduleResponse, 1)})
+			if response.err != nil {
+				return "", response.err
+			}
+			if !response.deleted {
+				return "appointment not found", nil
+			}
+			return "appointment deleted", nil
+		},
+	}
+
+	scheduleGetTool := tool.Tool{
+		Spec: llm.ToolSpec{Name: "schedule_get", Description: "List all scheduled appointments.", Parameters: json.RawMessage(`{"type":"object","properties":{}}`)},
+		Execute: func(payload string) (string, error) {
+			response := requestSchedule(ctx, scheduleRequest{operation: scheduleGet, response: make(chan scheduleResponse, 1)})
+			if response.err != nil {
+				return "", response.err
+			}
+			type appointment struct {
+				ID      string `json:"id"`
+				Address string `json:"address"`
+				Content string `json:"content"`
+				DueAt   string `json:"due_at"`
+			}
+			items := make([]appointment, 0, len(response.items))
+			for _, item := range response.items {
+				items = append(items, appointment{
+					ID:      item.ID.String(),
+					Address: cmp.Or(item.Address.Content, "not set"),
+					Content: item.Content,
+					DueAt:   item.DueAt.Format(time.RFC3339),
+				})
+			}
+			data, err := json.Marshal(items)
+			return string(data), err
+		},
+	}
+
+	builtinTools = append(builtinTools, test, get_affect, availableAddr, commitMessage, scheduleAddTool, scheduleDeleteTool, scheduleGetTool)
 
 	return builtinTools
 }
 
-func getTools(ctx context.Context, snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub) []tool.Tool {
+func getTools(ctx context.Context, snap state.Snapshot, cause prompt.Cause, sent *[]sentMessage, hub hub.Hub, requestSchedule scheduleRequester) []tool.Tool {
 	tools := make([]tool.Tool, 0)
 
-	builtinTools := getBuildinTools(snap, cause, sent, hub)
+	builtinTools := getBuildinTools(ctx, snap, cause, sent, hub, requestSchedule)
 	tools = append(tools, builtinTools...)
 	for _, t := range hub.ClientTools() {
 		tools = append(tools, tool.Tool{

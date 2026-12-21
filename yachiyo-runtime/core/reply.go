@@ -6,6 +6,7 @@ import (
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/event"
 	"yachiyo/yachiyo-runtime/prompt"
+	"yachiyo/yachiyo-runtime/schedule"
 	"yachiyo/yachiyo-shared/action"
 	"yachiyo/yachiyo-shared/address"
 	"yachiyo/yachiyo-shared/trigger"
@@ -25,6 +26,13 @@ type initiativeJob struct {
 }
 
 func (initiativeJob) isJob() {}
+
+type scheduledJob struct {
+	item       schedule.Item
+	compressed bool //exhaustruct:optional
+}
+
+func (scheduledJob) isJob() {}
 
 type reply struct {
 	cause prompt.Cause
@@ -91,7 +99,7 @@ func (c *Core) startUser(j userJob) {
 		return
 	}
 
-	c.startGenerate(prompt.Passive, j.msg.Address)
+	c.startGenerate(prompt.PassiveTrigger(), j.msg.Address)
 }
 
 func (c *Core) startInitiative(j initiativeJob) {
@@ -117,13 +125,22 @@ func (c *Core) startInitiative(j initiativeJob) {
 		return
 	}
 
-	c.startGenerate(prompt.Initiative, addr)
+	c.startGenerate(prompt.InitiativeTrigger(), addr)
 }
 
-func (c *Core) startGenerate(cause prompt.Cause, addr address.Address) {
+func (c *Core) startScheduled(j scheduledJob) {
+	if !j.compressed && c.checkTokenThreshold(85, len(j.item.Content)) {
+		j.compressed = true
+		c.queue = append([]job{compressJob{}, j}, c.queue...)
+		return
+	}
+	c.startGenerate(prompt.ScheduledTrigger(j.item), address.Address{})
+}
+
+func (c *Core) startGenerate(t prompt.Trigger, addr address.Address) {
 	snap := c.state.Snapshot()
 	prompts := prompt.Build(prompt.Input{
-		Cause:        cause,
+		Trigger:      t,
 		Nickname:     c.opts.Nickname,
 		SystemPrompt: c.opts.SystemPrompt,
 		Window:       c.conv.Window(),
@@ -133,11 +150,11 @@ func (c *Core) startGenerate(cause prompt.Cause, addr address.Address) {
 	c.state.Touch(time.Now())
 
 	var sent []sentMessage
-	tools := getTools(c.ctx, snap, cause, &sent, c.hub)
+	tools := getTools(c.ctx, snap, t.Cause, &sent, c.hub, c.requestSchedule)
 	c.busy = true
 	go func() {
 		out, err := generate(c.ctx, c.llm.Chat, prompts, tools, snap.Concerns)
-		c.send(reply{cause: cause, addr: addr, out: out, sent: sent, err: err})
+		c.send(reply{cause: t.Cause, addr: addr, out: out, sent: sent, err: err})
 	}()
 }
 
@@ -160,6 +177,8 @@ func (c *Core) finishReply(r reply) {
 		typ = "passive"
 	case prompt.Initiative:
 		typ = "initiative"
+	case prompt.Scheduled:
+		typ = "scheduled"
 	}
 
 	if r.err == nil {
@@ -176,13 +195,17 @@ func (c *Core) finishReply(r reply) {
 			Initiative: r.cause == prompt.Initiative,
 		}); err != nil {
 			ylog.Error("<%s reply> history appended error: %s", typ, err)
-			c.hub.Deliver(errorAction(yerror.ErrMessageStore, r.addr))
+			if r.addr.Content != "" {
+				c.hub.Deliver(errorAction(yerror.ErrMessageStore, r.addr))
+			}
 		}
 	}
 
 	if r.err != nil {
 		ylog.Error("Process <%s> failed: %s", typ, r.err)
-		c.hub.Deliver(errorAction(r.err, r.addr))
+		if r.addr.Content != "" {
+			c.hub.Deliver(errorAction(r.err, r.addr))
+		}
 		return
 	}
 

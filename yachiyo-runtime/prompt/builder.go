@@ -6,6 +6,7 @@ import (
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/event"
 	"yachiyo/yachiyo-runtime/llm"
+	"yachiyo/yachiyo-runtime/schedule"
 	"yachiyo/yachiyo-runtime/state"
 	"yachiyo/yachiyo-shared/trigger"
 	"yachiyo/yachiyo-util/logger"
@@ -18,10 +19,40 @@ type Cause int
 const (
 	Passive Cause = iota
 	Initiative
+	Scheduled
 )
 
+type Trigger struct {
+	Cause   Cause
+	Content string //exhaustruct:optional
+}
+
+func PassiveTrigger() Trigger {
+	return Trigger{Cause: Passive}
+}
+
+func InitiativeTrigger() Trigger {
+	return Trigger{
+		Cause:   Initiative,
+		Content: "<Yachiyo Runtime> Initiative trigger fired. Decide what to do or do nothing, based on the current situation.",
+	}
+}
+
+func ScheduledTrigger(item schedule.Item) Trigger {
+	addr := ""
+	if item.Address.Content != "" {
+		addr = "\nAddress: " + item.Address.Content
+	}
+	return Trigger{
+		Cause: Scheduled,
+		Content: fmt.Sprintf(`<Yachiyo Runtime> Scheduled appointment triggered.
+Due At: %s%s
+Content: %s`, item.DueAt.Format(time.RFC3339), addr, item.Content),
+	}
+}
+
 type Input struct {
-	Cause        Cause
+	Trigger      Trigger
 	Nickname     string
 	SystemPrompt string
 	Window       conversation.Window
@@ -89,6 +120,8 @@ func (c Cause) trigger() string {
 		return "UserMessage"
 	case Initiative:
 		return "InitiativeMessage"
+	case Scheduled:
+		return "ScheduledMessage"
 	}
 	return "Unknown"
 }
@@ -133,21 +166,21 @@ func Build(in Input) []llm.Message {
 	// 2. History Prompt (Including new message)
 	msgs = append(msgs, HistoryPrompt(in.Window, in.Nickname)...)
 
-	// 3. Current Statement & Initiative trigger reason
+	// 3. Current statement and trigger
 	statementPrompt := llm.Message{
 		Role: llm.RoleSystem,
 		Content: fmt.Sprintf("<Triggered by [%s]>\n%s",
-			in.Cause.trigger(),
+			in.Trigger.Cause.trigger(),
 			statementPrompt(in.State, time.Now()),
 		),
 	}
 
 	msgs = append(msgs, statementPrompt)
 
-	if in.Cause == Initiative {
+	if in.Trigger.Content != "" {
 		msgs = append(msgs, llm.Message{
 			Role:    llm.RoleUser,
-			Content: "<Yachiyo Runtime> Initiative trigger fired. Decide whether to reach out based on the current state and conversation history.",
+			Content: in.Trigger.Content,
 		})
 	}
 

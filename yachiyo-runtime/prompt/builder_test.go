@@ -38,7 +38,7 @@ func TestStatementPromptTime(t *testing.T) {
 func TestBuild_Passive(t *testing.T) {
 	now := time.Date(2030, 7, 21, 16, 16, 8, 0, time.UTC)
 	msgs := Build(Input{
-		Cause:        Passive,
+		Trigger:      PassiveTrigger(),
 		Nickname:     "Yachiyo",
 		SystemPrompt: "persona",
 		Window: conversation.Window{
@@ -69,7 +69,7 @@ func TestBuild_Passive(t *testing.T) {
 func TestBuild_InitiativeEndsWithUser(t *testing.T) {
 	now := time.Date(2030, 7, 21, 16, 16, 8, 0, time.UTC)
 	msgs := Build(Input{
-		Cause:        Initiative,
+		Trigger:      InitiativeTrigger(),
 		Nickname:     "Yachiyo",
 		SystemPrompt: "persona",
 		Window: conversation.Window{
