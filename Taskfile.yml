@@ -51,3 +51,20 @@ tasks:
     cmds:
       - task: qq:build
       - cd build/qq && ./yachiyo-qq{{exeExt}}
+
+  cordis:build:
+    desc: Prepare and type-check the Yachiyo Cordis client
+    silent: true
+    cmds:
+      - mkdir -p build/cordis
+      - cp LICENSE yachiyo-client/cordis/README.md yachiyo-client/cordis/cordis.example.yml build/cordis
+      - cp yachiyo-client/cordis/package*.json yachiyo-client/cordis/tsconfig.json build/cordis
+      - cp -r yachiyo-client/cordis/index.ts yachiyo-client/cordis/plugins build/cordis
+      - cd build/cordis && npm ci && npm run check
+
+  cordis:
+    desc: Build and run the Yachiyo Cordis client
+    silent: true
+    cmds:
+      - task: cordis:build
+      - cd build/cordis && npm start

@@ -46,7 +46,7 @@ _✨ For the pancake. ✨_
 
 ### 客户端
 
-当前内置的客户端包含 Flutter 客户端 `Pancake!` 与 QQ 官方机器人客户端 `yachiyo-qq`。
+当前维护的客户端包含 Flutter 客户端 `Pancake!`、QQ 官方机器人客户端 `yachiyo-qq` 与 Cordis 工具客户端 `yachiyo-cordis`。
 
 #### 对于 Flutter 客户端（推荐）：
 
@@ -80,6 +80,19 @@ QQ 客户端 [`yachiyo-client/qq`](yachiyo-client/qq/README.md) 是一个独立�
 3. 运行 `./yachiyo-qq -config config.yaml`；若未配置 `app_id` / `app_secret`，程序会自动在终端拉起手机 QQ 扫码绑定并回写保存。
 
 详细配置项、协议映射与工具列表请参阅 [QQ 客户端 README](yachiyo-client/qq/README.md)。
+
+#### 对于 Cordis 客户端：
+
+该模块 `yachiyo-client/cordis/` 由 OpenAI Codex（GPT-6.3 Astra）独立编写完成。
+
+Cordis 客户端 [`yachiyo-client/cordis`](yachiyo-client/cordis/README.md) 是一个独立的 TypeScript 客户端，通过 `yachiyo-gateway`（`wsjson`）将 Cordis 插件注册为 Yachiyo 可以调用的工具。内置默认开启的 DeepSeek 插件提供搜索网页、阅读网页正文的能力。
+
+1. 安装 **Node.js 24 或以上版本**，在 Releases 里下载跨平台的 `yachiyo-cordis` 压缩包，解压后进入目录运行 `npm ci`。
+   也可以在项目根目录运行 `task cordis:build` 构建（产物位于 `build/cordis/`），或直接运行 `task cordis` 一键构建并启动。
+2. 在解压或构建目录运行 `npm start`。首次启动会自动生成 `cordis.yml` 和客户端 UUID，默认连接 `ws://localhost:16899/ws/`。
+3. 在 `cordis.yml` 中按需调整 `gateway`，并在 `deepseek` 插件的 `config.apiKey` 中填入 DeepSeek API Key。留空时不会注册联网工具，也可以设置 `disabled: true` 禁用插件。
+
+详细配置与插件编写示例请参阅 [Cordis 客户端 README](yachiyo-client/cordis/README.md)。
 
 ### 关于提示词的撰写
 

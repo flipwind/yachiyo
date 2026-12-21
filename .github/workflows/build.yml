@@ -227,12 +227,37 @@ jobs:
         if-no-files-found: error
         path: ${{matrix.archive}}
 
+  build-cordis:
+    name: Cordis Client Build
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24
+    - uses: go-task/setup-task@v2
+
+    - name: Build Cordis Client
+      run: task cordis:build
+
+    - name: Archive
+      shell: bash
+      run: tar -zcvf "yachiyo-cordis-${GITHUB_REF_NAME}.tar.gz" --exclude=node_modules --exclude=cordis.yml -C build/cordis .
+
+    - name: Upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: yachiyo-cordis
+        if-no-files-found: error
+        path: yachiyo-cordis-${{github.ref_name}}.tar.gz
+
   release:
     name: Create Release
     needs: 
       - build-runtime
       - build-pancake
       - build-qq
+      - build-cordis
     runs-on: ubuntu-latest
 
     permissions:
@@ -255,3 +280,4 @@ jobs:
             release/pancake-android/*
             release/yachiyo-qq-linux/*
             release/yachiyo-qq-windows/*
+            release/yachiyo-cordis/*
