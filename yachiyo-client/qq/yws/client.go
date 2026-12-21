@@ -33,6 +33,7 @@ type Options struct {
 	GatewayURL        string
 	ClientID          string
 	ClientName        string
+	Description       string //exhaustruct:optional
 	HeartbeatInterval time.Duration
 	Capabilities      []string
 	Tools             []ToolItem
@@ -120,6 +121,7 @@ func (c *Client) runOnce(ctx context.Context) (bool, error) {
 
 	if err := c.writeEnvelope(ctx, conn, "connection", "register", Register{
 		ClientType: "IM", ClientName: c.opts.ClientName, ClientID: c.opts.ClientID,
+		Description: c.opts.Description,
 	}); err != nil {
 		return false, fmt.Errorf("send register: %w", err)
 	}

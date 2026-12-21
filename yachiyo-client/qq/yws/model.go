@@ -13,9 +13,10 @@ type Envelope struct {
 }
 
 type Register struct {
-	ClientType string `json:"client_type"`
-	ClientName string `json:"client_name"`
-	ClientID   string `json:"client_id"`
+	ClientType  string `json:"client_type"`
+	ClientName  string `json:"client_name"`
+	ClientID    string `json:"client_id"`
+	Description string `json:"description,omitempty"` //exhaustruct:optional
 }
 
 type RegisterSuccess struct {

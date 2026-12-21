@@ -99,11 +99,26 @@ func main() {
 
 	toolReg := tools.NewRegistry(cfg.Yachiyo.ClientID, apiClient, st)
 
+	description := "QQ group and private chats use plain text via commit_message."
+	if cfg.QQ.DefaultMarkdown {
+		description = "QQ group and private chats render commit_message as Markdown by default. " +
+			"Headings: # through ####. Styles: **bold**, __bold__, _italic_, *italic*, ***bold italic***, ~~strikethrough~~, <u>underline</u>. " +
+			"Backslashes escape Markdown punctuation. Code: `inline` or triple-backtick blocks with an optional language tag. " +
+			"Math: $inline$ or $$display$$. Pipe tables support column alignment (:---, :---:, ---:). " +
+			"Links: [label](https://example.com) or <https://example.com>. " +
+			"Images: ![alt #208px #320px](URL) with a public URL or a qqbot-media:// reference from a prior upload if given. " +
+			"Lists: 1. item or - item. Leave a blank line after plain text before a list, optional after headings. " +
+			"Nested lists can mix both types with four spaces per level. Tasks: - [ ] pending or - [x] done. " +
+			"Quotes: > text or > > nested text. *** or --- on its own line creates a horizontal divider. " +
+			"For consecutive blank lines, put a zero-width space (U+200B) on each extra line."
+	}
+
 	var br *bridge.Bridge
 	yClient, err := yws.NewClient(yws.Options{
 		GatewayURL:        cfg.Yachiyo.GatewayURL,
 		ClientID:          cfg.Yachiyo.ClientID,
 		ClientName:        cfg.Yachiyo.ClientName,
+		Description:       description,
 		HeartbeatInterval: time.Duration(cfg.Yachiyo.HeartbeatIntervalSec) * time.Second,
 		Capabilities:      []string{"message.text"},
 		Tools:             toolReg.Specs(),

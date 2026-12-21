@@ -65,6 +65,7 @@ _✨ Connect Project Yachiyo to QQ Groups via Official Bot API v2. ✨_
   - 群聊入站文本自动将 `<@member_openid>` / `<@all>` 替换为可读的 `@username` / `@全体成员`（未缓存昵称时回退 `@user [openid:...]`）。
   - 图片、语音、视频、文件等附件转为可读占位符（如 `[图片]`、`[文件: xxx]`）。
 - **出站消息（Yachiyo → QQ）**：
+  - 注册时根据 `qq.default_markdown` 填写 `description`，告知模型群聊和私聊中 `commit_message` 的默认格式（Markdown 或纯文本）。
   - 常规回复通过 Runtime 内置的 `commit_message` 发送，默认走 **Markdown（`msg_type=2`）**；若遇平台无 Markdown 权限错误，自动降级为纯文本（`msg_type=0`）重发。
   - 多条消息气泡与 `Pancake!` 保持一致的节奏：**首条消息立即发送**，后续消息按字数间隔 `clamp(300ms, 5000ms, 200 + 100 * 字数 ms)` 依次发送。
   - 出站正文原样透传官方 `<qqbot-at-user id="<member_openid>" />` 标签，不做文本替换。

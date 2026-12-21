@@ -65,6 +65,7 @@ It requires no changes to the main protocol, imports no internal packages other 
   - Replaces inbound group `<@member_openid>` / `<@all>` mentions with readable `@username` / `@全体成员` (falls back to `@user [openid:...]` if uncached).
   - Converts attachments (images, audio, video, files) into readable placeholders (e.g., `[图片]`, `[文件: xxx]`).
 - **Outbound (Yachiyo → QQ)**:
+  - At registration, the client uses `qq.default_markdown` to describe the default `commit_message` format for group and private chats in `description` (Markdown or plain text).
   - Normal replies go through Runtime's built-in `commit_message`, sent as **Markdown (`msg_type=2`)** by default; automatically falls back to plain text (`msg_type=0`) if Markdown is rejected by platform permissions.
   - Multi-bubble pacing matches `Pancake!`: **the first message is sent immediately**, and each subsequent bubble waits `clamp(300ms, 5000ms, 200 + 100 * runes ms)`.
   - Passes `<qqbot-at-user id="<member_openid>" />` tags through verbatim without outbound text replacement.
