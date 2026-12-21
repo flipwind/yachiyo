@@ -41,7 +41,7 @@ For non-provided platforms, try to compile according to the target platform. You
 
 ### Client
 
-Currently, the built-in clients include the Flutter client `Pancake!` and the official QQ Bot client `yachiyo-qq`.
+The built-in clients include the Flutter client `Pancake!`, the official QQ Bot client `yachiyo-qq`, and the Cordis tool client `yachiyo-cordis`.
 
 #### For flutter client (Recommend):
 
@@ -74,6 +74,19 @@ or build it from the repository root with `task qq:build` (output in `build/qq/`
 3. Run `./yachiyo-qq -config config.yaml`. If `app_id` / `app_secret` are empty, the client automatically launches the terminal Mobile QQ QR bind flow and saves the credentials back to `config.yaml`.
 
 For full configuration options, protocol mapping, and exposed tools, see the [QQ Client README](yachiyo-client/qq/README.en.md).
+
+#### For the Cordis client:
+
+The entire `yachiyo-client/cordis/` module was written by OpenAI Codex (GPT-6.3 Astra).
+
+The Cordis client [`yachiyo-client/cordis`](yachiyo-client/cordis/README.en.md) is a standalone TypeScript client that exposes tools from Cordis plugins to Yachiyo through `yachiyo-gateway` (`wsjson`). The built-in DeepSeek plugin is enabled by default and lets Yachiyo search the web and read web pages.
+
+1. Install **Node.js 24 or later**. Download the cross-platform `yachiyo-cordis` archive from **Releases**, extract it, and run `npm ci` in the extracted directory.
+   To build from source, run `task cordis:build` from the repository root. The output goes to `build/cordis/`. You can also run `task cordis` to build and start the client in one step.
+2. Run `npm start` in the extracted or built directory. On first launch, the client generates `cordis.yml` and a client UUID, then connects to `ws://localhost:16899/ws/` by default.
+3. In `cordis.yml`, adjust `gateway` if needed and set `config.apiKey` under `deepseek` to your DeepSeek API key. Leave the key blank to skip registering the web tools, or set `disabled: true` to disable the plugin.
+
+For configuration details and a plugin example, see the [Cordis Client README](yachiyo-client/cordis/README.en.md).
 
 ### About Prompt
 

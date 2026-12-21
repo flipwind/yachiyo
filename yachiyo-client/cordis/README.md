@@ -1,5 +1,7 @@
 # Yachiyo Cordis
 
+[English README](README.en.md)
+
 使用 Node.js 24 或以上版本。在当前目录执行 `npm ci`，然后运行 `npm start`。
 
 首次启动会从 `cordis.example.yml` 生成 `cordis.yml`，自动填写 `clientId` 并连接 `ws://localhost:16899/ws/`。
