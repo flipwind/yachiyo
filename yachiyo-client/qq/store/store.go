@@ -99,7 +99,7 @@ type CachedMessage struct {
 	Author       string `json:"author"`
 	Content      string `json:"content"`
 	Timestamp    int64  `json:"timestamp"`
-	IsSelf       bool   `json:"is_self"`
+	Self         bool   `json:"is_self"`
 	Recalled     bool   `json:"recalled,omitempty"`
 }
 
@@ -215,8 +215,8 @@ func Open(opts Options) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) DBPath() string         { return s.dbPath }
-func (s *Store) PassiveMaxCount() int   { return s.opts.PassiveMaxCount }
+func (s *Store) DBPath() string          { return s.dbPath }
+func (s *Store) PassiveMaxCount() int    { return s.opts.PassiveMaxCount }
 func (s *Store) C2CPassiveMaxCount() int { return s.opts.C2CPassiveMaxCount }
 
 func (s *Store) Close() error {
@@ -490,7 +490,7 @@ func (s *Store) insertMessageLocked(scopeType, scopeID string, msg CachedMessage
 	if _, err := s.db.Exec(`
 		INSERT INTO messages (scope_type, scope_id, message_id, ref_idx, member_openid, author, content, timestamp, is_self, recalled)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		scopeType, scopeID, msg.MessageID, msg.RefIdx, msg.MemberOpenID, msg.Author, msg.Content, msg.Timestamp, boolToInt(msg.IsSelf), boolToInt(msg.Recalled),
+		scopeType, scopeID, msg.MessageID, msg.RefIdx, msg.MemberOpenID, msg.Author, msg.Content, msg.Timestamp, boolToInt(msg.Self), boolToInt(msg.Recalled),
 	); err != nil {
 		storeLog.Warn("Insert message (%s/%s) failed: %v", scopeType, scopeID, err)
 		return
@@ -620,7 +620,7 @@ func (s *Store) recordBot(spec scopeSpec, scopeID, msgID, refIdx, content string
 	s.persistSessionLocked(spec, r)
 	s.insertMessageLocked(spec.scopeType, scopeID, CachedMessage{
 		MessageID: msgID, RefIdx: refIdx, MemberOpenID: "bot", Author: "bot",
-		Content: content, Timestamp: ts, IsSelf: true,
+		Content: content, Timestamp: ts, Self: true,
 	})
 }
 
@@ -643,7 +643,7 @@ func (s *Store) RecordInboundC2C(userOpenID, msgID, username, author, content st
 func (s *Store) RecordInboundC2CWithRef(userOpenID, msgID, refIdx, username, author, content string, ts int64) {
 	s.recordInbound(privateScope, userOpenID, username, CachedMessage{
 		MessageID: msgID, RefIdx: refIdx, MemberOpenID: userOpenID,
-		Author: author, Content: content, Timestamp: ts, IsSelf: false,
+		Author: author, Content: content, Timestamp: ts, Self: false,
 	}, nil)
 }
 
@@ -1059,7 +1059,7 @@ func scanMessage(scanner interface{ Scan(...any) error }) (CachedMessage, error)
 	if err := scanner.Scan(&m.MessageID, &m.RefIdx, &m.MemberOpenID, &m.Author, &m.Content, &m.Timestamp, &isSelf, &recalled); err != nil {
 		return CachedMessage{}, err
 	}
-	m.IsSelf, m.Recalled = isSelf != 0, recalled != 0
+	m.Self, m.Recalled = isSelf != 0, recalled != 0
 	return m, nil
 }
 

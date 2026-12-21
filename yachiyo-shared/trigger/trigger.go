@@ -26,6 +26,7 @@ type GroupRecentMessage struct {
 	Message   string
 	Timestamp time.Time
 	Author    string
+	Self      bool //exhaustruct:optional
 }
 
 func (*UserMessage) trigger() {}

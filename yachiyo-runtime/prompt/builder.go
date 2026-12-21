@@ -101,14 +101,19 @@ OUTPUT JSON ONLY. OUTPUT SHOULD ONLY START WITH '{' AND END WITH '}'.`,
 }
 
 func BuildDecision(snap state.Snapshot, cur trigger.UserMessage, nickname string) (string, string) {
-	const instruction = `Should the named assistant reply to the current message in this group chat?
-Answer yes if the message continues an exchange with the assistant or asks the group a question the assistant can usefully answer.
-Answer no if the message is meant for someone else or the assistant has no useful contribution.
-Use Assistant Energy (0 to 1) for borderline cases. Low energy favors staying quiet. High energy favors joining when the assistant has something relevant to add.`
+	const instruction = `Should the current group message be passed to the named assistant?
+First infer the intended recipient from the recent conversation. A message can be a reply even without a mention or an explicit question.
+Answer yes if it continues or closes an exchange with the assistant. Include brief reactions and social replies, even if nothing needs to be explained. The assistant will decide whether to speak.
+Answer no if it belongs to an exchange between other people.
+For messages addressed to the group as a whole, answer yes if the assistant can help or add something relevant. Only in this last case, use Assistant Energy (0 to 1) to resolve uncertainty. Low energy favors staying quiet.`
 
 	gmsg := ""
 	for _, msg := range cur.GroupRecentMessages {
-		gmsg += fmt.Sprintf("[%s] %s: %s\n", msg.Timestamp.Format(timeLayout), msg.Author, msg.Message)
+		author := msg.Author
+		if msg.Self {
+			author = nickname + " (assistant)"
+		}
+		gmsg += fmt.Sprintf("[%s] %s: %s\n", msg.Timestamp.Format(timeLayout), author, msg.Message)
 	}
 
 	state := fmt.Sprintf(`Conversation Type: Group Message

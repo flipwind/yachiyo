@@ -316,7 +316,7 @@ func TestPendingInboundFlushAndGroupReplyModeAndBotFilter(t *testing.T) {
 }
 
 func TestIsYouMentionAndSeparatedCacheTriggerDedup(t *testing.T) {
-	st := store.New(store.Options{RecentLimit: 1})
+	st := store.New(store.Options{RecentLimit: 2})
 	sender := &captureSender{}
 	br := NewWithOptions(nil, st, sender, Options{GroupReplyMode: "at_only"})
 
@@ -329,6 +329,7 @@ func TestIsYouMentionAndSeparatedCacheTriggerDedup(t *testing.T) {
 		t.Fatalf("expected is_you=true to forward, got %d", len(sender.msgs))
 	}
 
+	st.RecordBotMessage("G1", "M_SELF", "收到", time.Now().Unix())
 	st.RecordBotMessage("G1", "M_RECALLED", "已撤回", time.Now().Unix())
 	st.MarkMessageRecalled("G1", "M_RECALLED")
 	ev := qq.GroupMessageEvent{
@@ -343,13 +344,14 @@ func TestIsYouMentionAndSeparatedCacheTriggerDedup(t *testing.T) {
 	}, false)
 	br.HandleGroupMessage(context.Background(), ev, true)
 	br.HandleGroupMessage(context.Background(), ev, true)
-	if cached := st.CountMessages(); len(sender.msgs) != 2 || cached != 4 {
+	if cached := st.CountMessages(); len(sender.msgs) != 2 || cached != 5 {
 		t.Fatalf("unexpected msgs=%d cached=%d", len(sender.msgs), cached)
 	}
 	recent := sender.msgs[1].GroupRecentMessages
 	first := sender.msgs[0]
-	if len(recent) != 1 || recent[0].Message != first.Message || recent[0].Time != first.Time || recent[0].Author != first.Author {
-		t.Fatalf("expected only the earlier visible message, got %+v", recent)
+	if len(recent) != 2 || recent[0].Message != first.Message || recent[0].Time != first.Time || recent[0].Author != first.Author ||
+		recent[0].Self || !recent[1].Self || recent[1].Message != "收到" {
+		t.Fatalf("expected the earlier user and bot messages, got %+v", recent)
 	}
 }
 

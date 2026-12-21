@@ -58,7 +58,7 @@ func TestSQLitePersistenceAcrossReopen(t *testing.T) {
 		t.Fatalf("member cache not persisted: ok=%v name=%q", ok, name)
 	}
 	msgs := s2.GetRecentMessages("GRP_PERSIST", 10)
-	if len(msgs) != 2 || msgs[0].MessageID != "MSG_1" || msgs[1].MessageID != "BOT_MSG_1" || !msgs[1].IsSelf {
+	if len(msgs) != 2 || msgs[0].MessageID != "MSG_1" || msgs[1].MessageID != "BOT_MSG_1" || !msgs[1].Self {
 		t.Fatalf("unexpected persisted messages: %+v", msgs)
 	}
 	p, ok := s2.GetPrivate("USER_1")

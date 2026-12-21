@@ -17,6 +17,7 @@ type GroupRecentMessage struct {
 	Message string `json:"message"`
 	Time    int64  `json:"time"`
 	Author  string `json:"author"`
+	Self    bool   `json:"is_self,omitempty"` //exhaustruct:optional
 }
 
 func (_ *RuntimeMessage) DataPack() {}

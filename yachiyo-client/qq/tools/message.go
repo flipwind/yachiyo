@@ -161,7 +161,7 @@ func (r *Registry) handleRecallGroupMessage(ctx context.Context, payload json.Ra
 		if !found {
 			return "", fmt.Errorf("cannot recall message %s: not found in local cache so bot ownership cannot be verified", mid)
 		}
-		if !cached.IsSelf {
+		if !cached.Self {
 			return "", errors.New("cannot recall another user's message: bot is not a group admin")
 		}
 		if cached.Recalled {

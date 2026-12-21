@@ -326,7 +326,7 @@ func (b *Bridge) handleGroupMessageLocked(ev qq.GroupMessageEvent, isAtEvent boo
 		}
 		b.store.RecordInboundMessage(groupOpenID, store.CachedMessage{
 			MessageID: ev.ID, RefIdx: refIdx, MemberOpenID: memberOpenID,
-			Author: author, Content: content, Timestamp: ts, IsSelf: isSelf,
+			Author: author, Content: content, Timestamp: ts, Self: isSelf,
 		}, member)
 	}
 
@@ -349,6 +349,7 @@ func (b *Bridge) handleGroupMessageLocked(ev qq.GroupMessageEvent, isAtEvent boo
 			Message: msg.Content,
 			Time:    msg.Timestamp,
 			Author:  msg.Author,
+			Self:    msg.Self,
 		})
 	}
 	b.deliverInbound(yws.ClientMessage{

@@ -22,7 +22,8 @@ data {
         {
             message: string,
             time: int64,
-            author: string
+            author: string,
+            self?: bool
         },
         ...
     ]
@@ -41,6 +42,7 @@ data {
    该字段是一个**固定 Map 结构体**的列表；对于其中**每个**子元素：
   - `message` 是纯文本内容。
   - `author` 是发言人昵称或标识。
+  - `self`（可选）表示该条历史消息由当前客户端代表 Runtime 发出，默认为 `false`。
   - `time` 是该消息发送时的 unix 时间戳。
 
 > [!NOTE]

@@ -106,7 +106,7 @@ func TestListPrivatesAndRecentPrivateMessages(t *testing.T) {
 		Count    int                   `json:"count"`
 		Messages []store.CachedMessage `json:"messages"`
 	}
-	if !ok || json.Unmarshal([]byte(res), &parsed) != nil || parsed.Path != "private/U_PRIV_1" || parsed.Count != 2 || parsed.Messages[0].IsSelf || !parsed.Messages[1].IsSelf {
+	if !ok || json.Unmarshal([]byte(res), &parsed) != nil || parsed.Path != "private/U_PRIV_1" || parsed.Count != 2 || parsed.Messages[0].Self || !parsed.Messages[1].Self {
 		t.Fatalf("unexpected private messages: ok=%t res=%s", ok, res)
 	}
 }

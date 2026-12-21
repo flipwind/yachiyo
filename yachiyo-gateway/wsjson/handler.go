@@ -173,6 +173,7 @@ func (s *Service) handleInteraction(c *Client, message model.Envelope) {
 				Message:   msg.Message,
 				Timestamp: time.Unix(msg.Time, 0),
 				Author:    msg.Author,
+				Self:      msg.Self,
 			})
 		}
 
