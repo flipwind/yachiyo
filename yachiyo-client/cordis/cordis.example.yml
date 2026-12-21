@@ -3,3 +3,9 @@
   config:
     gateway: ws://localhost:16899/ws/
     clientId: "replace-with-a-uuid"
+
+- id: deepseek
+  name: ./plugins/deepseek.ts
+  disabled: false
+  config:
+    apiKey: ""

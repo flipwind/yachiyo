@@ -5,7 +5,9 @@
 首次启动会从 `cordis.example.yml` 生成 `cordis.yml`，自动填写 `clientId` 并连接 `ws://localhost:16899/ws/`。
 后续启动会沿用已有配置。要连接其他 Gateway，修改 `cordis.yml` 中的 `gateway` 即可。
 
-默认只加载 Yachiyo 适配器。插件在本机进程内运行，只加载可信代码。
+默认加载 Yachiyo 适配器和 DeepSeek 插件。在本地 `cordis.yml` 的 `deepseek` 项下填写 `config.apiKey`，即可使用 `deepseek_web_search` 搜索网页和 `deepseek_web_fetch` 读取 Markdown 正文。密钥留空时跳过工具注册，设置 `disabled: true` 可禁用整个插件。
+
+已有配置可从 `cordis.example.yml` 复制 `deepseek` 项。搜索词和目标网址会发送给 [DeepSeek](https://api-docs.deepseek.com/zh-cn/guides/search/)，按其规则计费。插件在本机进程内运行，只加载可信代码。
 
 ## 暴露工具
 
