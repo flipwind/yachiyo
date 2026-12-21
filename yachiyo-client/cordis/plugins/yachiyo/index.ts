@@ -41,7 +41,7 @@ export default class Yachiyo extends Service {
     this.ctx.effect(() => {
       this.tools.set(name, {
         ...tool,
-        execute: args => tool.execute(args, AbortSignal.any([signal, AbortSignal.timeout(5000)])),
+        execute: args => tool.execute(args, AbortSignal.any([signal, AbortSignal.timeout(15000)])),
       })
       this.connection.sync()
       return () => {

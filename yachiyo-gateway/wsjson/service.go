@@ -210,7 +210,7 @@ func (s *Service) UseTool(ctx context.Context, addr address.Address, reqID, tool
 		return "", err
 	}
 
-	res, err := s.pending.Wait(ctx, reqID, time.Second*5)
+	res, err := s.pending.Wait(ctx, reqID, time.Second*15)
 	if err != nil {
 		return "", fmt.Errorf("failed to get result: %w", err)
 	}

@@ -120,7 +120,7 @@ data {
 ### result
 
 由 client 返回给 runtime。
-默认超时为 5s，超出该规定时间后的结果，或 request_id 不存在的返回结果将被**忽略**。
+默认超时为 15s，超出该规定时间后的结果，或 request_id 不存在的返回结果将被**忽略**。
 
 ```
 type: string = "tool_call_result"
