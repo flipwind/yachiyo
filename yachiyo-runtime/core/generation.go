@@ -234,9 +234,7 @@ func generate(ctx context.Context, clients []llm.Client, messages []llm.Message,
 	return output{}, fmt.Errorf("Neither LLM successed, stop generating: %w", errors.Join(yerror.ErrLLMGenerate, lastErr))
 }
 
-func decide(ctx context.Context, clients []llm.DecisionClient, state, instruction string) (bool, error) {
-	const thremold = 0.6
-
+func decide(ctx context.Context, clients []llm.DecisionClient, state, instruction string, threshold float64) (bool, error) {
 	for index, client := range clients {
 		if index != 0 {
 			ylog.Info("Try using LLM #[%v] to decide.", index)
@@ -251,7 +249,7 @@ func decide(ctx context.Context, clients []llm.DecisionClient, state, instructio
 			continue
 		}
 		ylog.Info("Decision Model returns %v as its output.", p)
-		return p > thremold, nil
+		return p > threshold, nil
 	}
 
 	return false, fmt.Errorf("Neither LLM successed, stop generating: %w", yerror.ErrLLMGenerate)

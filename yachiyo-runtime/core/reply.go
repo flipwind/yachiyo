@@ -59,11 +59,11 @@ type sentMessage struct {
 }
 
 func (c *Core) startDecision(j userJob) {
-	state, instruction := prompt.BuildDecision(c.state.Snapshot(), j.msg, c.opts.Nickname)
+	state, instruction := prompt.BuildDecision(c.state.Snapshot(), j.msg, c.opts.Nickname, c.opts.Decision.Aliases)
 
 	c.busy = true
 	go func() {
-		decisionToReply, err := decide(c.ctx, c.llm.Decision, state, instruction)
+		decisionToReply, err := decide(c.ctx, c.llm.Decision, state, instruction, c.opts.Decision.Threshold)
 		c.send(decisionReply{userJob: j, reply: decisionToReply, err: err})
 	}()
 }

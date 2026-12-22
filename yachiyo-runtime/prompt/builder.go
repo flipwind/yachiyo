@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"fmt"
+	"strings"
 	"time"
 	"yachiyo/yachiyo-runtime/conversation"
 	"yachiyo/yachiyo-runtime/event"
@@ -100,7 +101,7 @@ OUTPUT JSON ONLY. OUTPUT SHOULD ONLY START WITH '{' AND END WITH '}'.`,
 	)
 }
 
-func BuildDecision(snap state.Snapshot, cur trigger.UserMessage, nickname string) (string, string) {
+func BuildDecision(snap state.Snapshot, cur trigger.UserMessage, nickname string, aliases []string) (string, string) {
 	const instruction = `Should the current group message be passed to the named assistant?
 First infer the intended recipient from the recent conversation. A message can be a reply even without a mention or an explicit question.
 Answer yes if it continues or closes an exchange with the assistant. Include brief reactions and social replies, even if nothing needs to be explained. The assistant will decide whether to speak.
@@ -116,13 +117,17 @@ For messages addressed to the group as a whole, answer yes if the assistant can 
 		gmsg += fmt.Sprintf("[%s] %s: %s\n", msg.Timestamp.Format(timeLayout), author, msg.Message)
 	}
 
+	name := nickname
+	if len(aliases) > 0 {
+		name += " (also known as " + strings.Join(aliases, ", ") + ")"
+	}
 	state := fmt.Sprintf(`Conversation Type: Group Message
 Assistant Name: %s
 Assistant Energy: %v
 Recent messages in this group before current message:
 %s
 Current group message: %s
-`, nickname, snap.Energy, gmsg, RenderUserMessage(cur))
+`, name, snap.Energy, gmsg, RenderUserMessage(cur))
 	return state, instruction
 }
 

@@ -57,6 +57,10 @@ type file struct {
 	Core struct {
 		Bigfive fileBigfive `yaml:"bigfive"`
 	} `yaml:"core"`
+	Decision struct {
+		Threshold *float64 `yaml:"threshold"`
+		Aliases   []string `yaml:"aliases"`
+	} `yaml:"decision"`
 	Gateway struct {
 		Wsjson fileGateway `yaml:"wsjson"`
 	} `yaml:"gateway"`
@@ -106,6 +110,11 @@ type Initiative struct {
 	EnergyCurve string
 }
 
+type Decision struct {
+	Threshold float64
+	Aliases   []string
+}
+
 type LLMProvider struct {
 	Enabled  bool
 	Name     string
@@ -132,6 +141,7 @@ type Config struct {
 	Prompt     Prompt
 	Gateways   Gateways
 	Initiative Initiative
+	Decision   Decision
 	LLM        LLM
 }
 
@@ -144,8 +154,9 @@ var defaultBigFive = BigFive{
 }
 
 const (
-	defaultName      = "Yachiyo"
-	defaultThreshold = 0.9
+	defaultName              = "Yachiyo"
+	defaultThreshold         = 0.9
+	defaultDecisionThreshold = 0.6
 )
 
 func Load(path string) (Config, []ywarning.Warning, error) {
@@ -202,6 +213,15 @@ func Parse(data []byte) (Config, []ywarning.Warning, error) {
 		missing("nickname", defaultName)
 	} else {
 		config.Nickname = *f.Nickname
+	}
+
+	// decision
+	config.Decision = Decision{Threshold: defaultDecisionThreshold, Aliases: f.Decision.Aliases}
+	if f.Decision.Threshold != nil {
+		config.Decision.Threshold = *f.Decision.Threshold
+	}
+	if t := config.Decision.Threshold; !(t >= 0 && t <= 1) {
+		errs = append(errs, fmt.Errorf("decision.threshold should be in [0, 1], found %v: %w", t, yerror.ErrFieldInvalid))
 	}
 
 	// log.level

@@ -14,6 +14,11 @@ type Client interface {
 	Generate(ctx context.Context, req Request) (Response, error)
 }
 
+type DecisionOptions struct {
+	Threshold float64
+	Aliases   []string
+}
+
 type DecisionClient interface {
 	// Noul evaluates the yes/no question in instructions against state and returns P(yes) in [0, 1].
 	Noul(ctx context.Context, state, instructions string) (float64, error)

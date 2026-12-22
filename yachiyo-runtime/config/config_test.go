@@ -14,6 +14,9 @@ import (
 )
 
 const exampleConfig = `nickname: Test-Yachiyo
+decision:
+  threshold: 0.8
+  aliases: ["八千代", "Yachi"]
 log:
   level: DeBuG
 core:
@@ -75,6 +78,7 @@ func TestConfigParse(t *testing.T) {
 	backup := LLMProvider{Enabled: false, Name: "backup", BaseURL: "https://backup.example", Secret: "backup-test-key", Model: "backup-test-model"}
 	want := Config{
 		Nickname:   "Test-Yachiyo",
+		Decision:   Decision{Threshold: 0.8, Aliases: []string{"八千代", "Yachi"}},
 		LogLevel:   LogDebug,
 		BigFive:    BigFive{Openness: 0, Conscientiousness: 0.6, Extraversion: 1, Agreeableness: 0.8, Neuroticism: 0.4},
 		Prompt:     Prompt{System: "./prompt/system.md", Compress: "./prompt/compress.md"},
@@ -103,6 +107,9 @@ initiative:
 		t.Fatal(err)
 	}
 	wantBigFive := BigFive{Openness: 0.92, Conscientiousness: 0.65, Extraversion: 0.88, Agreeableness: 0.82, Neuroticism: 0.42}
+	if got.Decision.Threshold != 0.6 || len(got.Decision.Aliases) != 0 {
+		t.Errorf("unexpected decision defaults: %+v", got.Decision)
+	}
 	if got.Nickname != "Yachiyo" || got.LogLevel != LogInfo || got.BigFive != wantBigFive || got.Initiative.Threshold != 0.9 {
 		t.Errorf("unexpected defaults: nickname=%q, log level=%q, BigFive=%+v, threshold=%v",
 			got.Nickname, got.LogLevel, got.BigFive, got.Initiative.Threshold)
@@ -131,6 +138,13 @@ func TestConfigParseInvalidLogLevel(t *testing.T) {
 }
 
 func TestConfigParseInvalidFields(t *testing.T) {
+	t.Run("decision threshold out of range", func(t *testing.T) {
+		_, _, err := Parse([]byte(strings.Replace(example, "threshold: 0.8", "threshold: 1.1", 1)))
+		if !errors.Is(err, yerror.ErrFieldInvalid) || !strings.Contains(err.Error(), "decision.threshold") {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+
 	t.Run("malformed YAML", func(t *testing.T) {
 		_, warns, err := Parse([]byte("prompt: ["))
 		if err == nil || !strings.Contains(err.Error(), "config unmarshal error") || len(warns) != 0 {

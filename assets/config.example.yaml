@@ -1,5 +1,9 @@
 nickname: Yachiyo
 
+decision:
+  threshold: 0.6
+  aliases: ["八千代"]
+
 log:
   level: info
 
@@ -42,7 +46,9 @@ initiative:
       weight: 2
 
 llm:
-  default: deepseek
+  roles:
+    chat: [deepseek]
+    decision: []
   providers:
     - enabled: True
       name: deepseek
