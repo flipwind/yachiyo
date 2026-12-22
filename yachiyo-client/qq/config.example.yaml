@@ -11,7 +11,7 @@ qq:
   default_markdown: true
   fallback_to_plain_text: true
   group_reply_mode: "at_only" # at_only（默认，仅 @ 机器人触发生成，其余群消息只入本地缓存）| all（全量触发）
-  log_content: false # 是否在 INFO 日志中打印脱敏截断后的聊天正文预览
+  log_content: true # 打印收发消息正文，超过 500 个字符时截断
   qr_source: "" # 可选，扫码绑定页显示的来源标识
 
 cache:

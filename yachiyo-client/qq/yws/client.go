@@ -291,7 +291,7 @@ func (c *Client) writeEnvelope(ctx context.Context, conn *websocket.Conn, catego
 	c.mu.Unlock()
 	if err != nil {
 		ylog.Warn("-> [%s/%s] send failed (bytes=%d): %v", category, typ, len(data), err)
-		ylog.Debug("-> [%s/%s] failed raw=%s", category, typ, string(data))
+		ylog.Debug("-> [%s/%s] failed raw=%.500s", category, typ, string(data))
 		return err
 	}
 	logGatewayFrame("->", category, typ, data)
@@ -313,7 +313,7 @@ func logGatewayFrame(direction, category, typ string, data json.RawMessage) {
 		return
 	}
 	if category == "interaction" && typ == "client_message" {
-		ylog.Debug("%s [%s/%s] raw=%s", direction, category, typ, string(data))
+		ylog.Debug("%s [%s/%s] raw=%.500s", direction, category, typ, string(data))
 		return
 	}
 	if summary := summarizeFrame(category+"/"+typ, data); summary == "" {
@@ -321,7 +321,7 @@ func logGatewayFrame(direction, category, typ string, data json.RawMessage) {
 	} else {
 		ylog.Info("%s [%s/%s] %s", direction, category, typ, summary)
 	}
-	ylog.Debug("%s [%s/%s] raw=%s", direction, category, typ, string(data))
+	ylog.Debug("%s [%s/%s] raw=%.500s", direction, category, typ, string(data))
 }
 
 func summarizeFrame(key string, data json.RawMessage) string {

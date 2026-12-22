@@ -20,7 +20,7 @@ const (
 	maxPendingMessages  = 100
 	pendingMessageTTL   = 10 * time.Minute
 	maxSessionQueueSize = 1024
-	logPreviewMaxRunes  = 80
+	logPreviewMaxRunes  = 500
 	forwardWriteTimeout = 5 * time.Second
 )
 

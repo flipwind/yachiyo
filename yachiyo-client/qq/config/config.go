@@ -65,7 +65,7 @@ func Default() *Config {
 			DefaultMarkdown:     true,
 			FallbackToPlainText: true,
 			GroupReplyMode:      "at_only",
-			LogContent:          false,
+			LogContent:          true,
 			QRSource:            "",
 		},
 		Cache: CacheConfig{
