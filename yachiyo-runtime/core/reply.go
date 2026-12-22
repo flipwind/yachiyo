@@ -69,16 +69,14 @@ func (c *Core) startDecision(j userJob) {
 }
 
 func (c *Core) startUser(j userJob) {
-	rendered := prompt.RenderUserMessage(j.msg)
+	t := prompt.PassiveTrigger(j.msg, c.opts.Nickname)
 
-	if !j.compressed && c.checkTokenThreshold(85, len(rendered)) {
+	if !j.compressed && c.checkTokenThreshold(85, len(t.Content)) {
 		ylog.Warn("Context too big.(85%%) Compressing, please wait...")
 		j.compressed = true
 		c.queue = append([]job{compressJob{}, j}, c.queue...)
 		return
 	}
-
-	ylog.Info("Now processing user message [%v]", rendered)
 
 	snap := c.state.Snapshot()
 
@@ -93,13 +91,16 @@ func (c *Core) startUser(j userJob) {
 		IsGroupDirectRelated: j.msg.IsGroupDirectRelated,
 	}
 
+	ylog.Info("Now processing user message [%v]", prompt.UserMessage(userMessage))
+	// The trigger already contains this message. Snapshot only the preceding history.
+	window := c.conv.Window()
 	if err := c.record(userMessage); err != nil {
 		ylog.Error("UserMessage history appended error: %s", err)
 		c.hub.Deliver(errorAction(yerror.ErrMessageStore, j.msg.Address))
 		return
 	}
 
-	c.startGenerate(prompt.PassiveTrigger(), j.msg.Address)
+	c.startGenerate(t, j.msg.Address, window)
 }
 
 func (c *Core) startInitiative(j initiativeJob) {
@@ -125,7 +126,7 @@ func (c *Core) startInitiative(j initiativeJob) {
 		return
 	}
 
-	c.startGenerate(prompt.InitiativeTrigger(), addr)
+	c.startGenerate(prompt.InitiativeTrigger(), addr, window)
 }
 
 func (c *Core) startScheduled(j scheduledJob) {
@@ -134,10 +135,10 @@ func (c *Core) startScheduled(j scheduledJob) {
 		c.queue = append([]job{compressJob{}, j}, c.queue...)
 		return
 	}
-	c.startGenerate(prompt.ScheduledTrigger(j.item), address.Address{})
+	c.startGenerate(prompt.ScheduledTrigger(j.item), address.Address{}, c.conv.Window())
 }
 
-func (c *Core) startGenerate(t prompt.Trigger, addr address.Address) {
+func (c *Core) startGenerate(t prompt.Trigger, addr address.Address, window conversation.Window) {
 	snap := c.state.Snapshot()
 	clients := c.hub.Clients()
 	prompts := prompt.Build(prompt.Input{
@@ -145,7 +146,7 @@ func (c *Core) startGenerate(t prompt.Trigger, addr address.Address) {
 		Trigger:      t,
 		Nickname:     c.opts.Nickname,
 		SystemPrompt: c.opts.SystemPrompt,
-		Window:       c.conv.Window(),
+		Window:       window,
 		State:        snap,
 	})
 

@@ -24,6 +24,22 @@ func RenderUserMessage(m trigger.UserMessage) string {
 	return userMessage(m.Author, m.Platform, m.Content, m.Address, m.Timestamp)
 }
 
+func groupMessage(m trigger.GroupRecentMessage, nickname string) string {
+	author := m.Author
+	if m.Self {
+		author = nickname + " (assistant)"
+	}
+	return fmt.Sprintf("[%s] %s: %s", m.Timestamp.Format(timeLayout), author, m.Message)
+}
+
+func groupContext(cur trigger.UserMessage, nickname string) string {
+	b := "Recent messages in this group before current message:\n"
+	for _, msg := range cur.GroupRecentMessages {
+		b += groupMessage(msg, nickname) + "\n"
+	}
+	return b + "\nCurrent group message: " + RenderUserMessage(cur)
+}
+
 func Clients(clients []endpoint.Endpoint) string {
 	if len(clients) == 0 {
 		return "None"

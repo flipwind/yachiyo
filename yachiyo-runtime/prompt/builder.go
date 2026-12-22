@@ -29,8 +29,11 @@ type Trigger struct {
 	Content string //exhaustruct:optional
 }
 
-func PassiveTrigger() Trigger {
-	return Trigger{Cause: Passive}
+func PassiveTrigger(msg trigger.UserMessage, nickname string) Trigger {
+	if msg.IsGroup && len(msg.GroupRecentMessages) > 0 {
+		return Trigger{Cause: Passive, Content: groupContext(msg, nickname)}
+	}
+	return Trigger{Cause: Passive, Content: RenderUserMessage(msg)}
 }
 
 func InitiativeTrigger() Trigger {
@@ -108,15 +111,6 @@ Answer yes if it continues or closes an exchange with the assistant. Include bri
 Answer no if it belongs to an exchange between other people.
 For messages addressed to the group as a whole, answer yes if the assistant can help or add something relevant. Only in this last case, use Assistant Energy (0 to 1) to resolve uncertainty. Low energy favors staying quiet.`
 
-	gmsg := ""
-	for _, msg := range cur.GroupRecentMessages {
-		author := msg.Author
-		if msg.Self {
-			author = nickname + " (assistant)"
-		}
-		gmsg += fmt.Sprintf("[%s] %s: %s\n", msg.Timestamp.Format(timeLayout), author, msg.Message)
-	}
-
 	name := nickname
 	if len(aliases) > 0 {
 		name += " (also known as " + strings.Join(aliases, ", ") + ")"
@@ -124,10 +118,8 @@ For messages addressed to the group as a whole, answer yes if the assistant can 
 	state := fmt.Sprintf(`Conversation Type: Group Message
 Assistant Name: %s
 Assistant Energy: %v
-Recent messages in this group before current message:
 %s
-Current group message: %s
-`, name, snap.Energy, gmsg, RenderUserMessage(cur))
+`, name, snap.Energy, groupContext(cur, nickname))
 	return state, instruction
 }
 
@@ -181,7 +173,7 @@ func Build(in Input) []llm.Message {
 	// 1. System Prompt
 	msgs = append(msgs, llm.Message{Role: llm.RoleSystem, Content: in.SystemPrompt})
 
-	// 2. History Prompt (Including new message)
+	// 2. History before the current trigger
 	msgs = append(msgs, HistoryPrompt(in.Window, in.Nickname)...)
 
 	// 3. Current statement and trigger
