@@ -203,10 +203,18 @@ func generate(ctx context.Context, clients []llm.Client, messages []llm.Message,
 				})
 
 				for _, call := range response.ToolCalls {
-					ylog.Info("LLM using tool call: `%v`(%v), ID [%v]", call.Name, call.Arguments, call.ID)
+					if ylog.DebugEnabled() {
+						ylog.Debug("LLM using tool call: `%v`(%s), ID [%v]", call.Name, call.Arguments, call.ID)
+					} else {
+						ylog.Info("LLM using tool call: `%v`(%.500s), ID [%v]", call.Name, call.Arguments, call.ID)
+					}
 					out := tools.Call(call.Name, call.Arguments)
 
-					ylog.Info("LLM tool result: `%v` -> `%v`, ID [%v]", call.Name, out, call.ID)
+					if ylog.DebugEnabled() {
+						ylog.Debug("LLM tool result: `%v` -> `%s`, ID [%v]", call.Name, out, call.ID)
+					} else {
+						ylog.Info("LLM tool result: `%v` -> `%.500s`, ID [%v]", call.Name, out, call.ID)
+					}
 					messages = append(messages, llm.Message{
 						Role:       llm.RoleTool,
 						Content:    out,

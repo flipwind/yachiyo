@@ -54,8 +54,12 @@ func (l *Logger) Warn(format string, v ...any) {
 	fmt.Printf("\033[35m[%s] [WARN] [%s] %s\033[0m\n", timeStr, l.sourcename, msg)
 }
 
+func (l *Logger) DebugEnabled() bool {
+	return logLevel == Debug
+}
+
 func (l *Logger) Debug(format string, v ...any) {
-	if logLevel == Info {
+	if !l.DebugEnabled() {
 		return
 	}
 
